@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colección de cartas</title>
+<link rel="stylesheet" href="album.css">
+</head>
+<body>
+<header class="cabecera">
+  <div class="marca">
+    <span class="ojo">𓂀</span>
+    <div>
+      <h1 id="titulo">Colección de cartas</h1>
+      <p class="sub">La colección de cada viewer del chat</p>
+    </div>
+  </div>
+  <form id="buscar" class="buscar" autocomplete="off">
+    <label for="quien" class="oculto">Nombre en Twitch</label>
+    <input id="quien" list="nombres" placeholder="Escribe tu nombre de Twitch">
+    <datalist id="nombres"></datalist>
+    <button type="submit">Ver colección</button>
+  </form>
+</header>
+
+<main>
+  <section id="vista-inicio" class="inicio">
+    <div class="tarjeta">
+      <h2>Coleccionistas</h2>
+      <ol id="ranking" class="ranking"></ol>
+      <p id="sin-datos" class="nota" hidden>Todavía nadie ha abierto sobres.</p>
+    </div>
+    <div class="tarjeta ayuda">
+      <h2>¿Cómo consigo cartas?</h2>
+      <p>Abre sobres en el stream canjeando puntos de canal o con bits. Cada sobre trae 3 cartas y a veces una versión brillante: <b class="v-holo">Holo</b>, <b class="v-oro">Oro</b>, <b class="v-galaxia">Galaxia</b> o <b class="v-diamante">Diamante</b>.</p>
+      <p>De vez en cuando aparece un mercader raro. Escribe <code>!comprar</code> en el chat para conocer su precio.</p>
+      <p>En el chat: <code>!coleccion</code> muestra tu progreso y te da el enlace a esta página.</p>
+    </div>
+  </section>
+
+  <section id="vista-usuario" hidden>
+    <div class="perfil tarjeta">
+      <div>
+        <h2 id="nombre"></h2>
+        <p id="detalle" class="nota"></p>
+      </div>
+      <div class="progreso">
+        <div class="barra"><div id="barra"></div></div>
+        <p id="porcentaje"></p>
+      </div>
+      <ul id="versiones" class="versiones"></ul>
+    </div>
+    <div class="filtros">
+      <div class="botones" role="group" aria-label="Mostrar">
+        <button data-filtro="todas" class="activo">Todas</button>
+        <button data-filtro="tengo">Las que tengo</button>
+        <button data-filtro="faltan">Me faltan</button>
+        <button data-filtro="brillantes">Brillantes</button>
+      </div>
+      <a href="./" class="volver">← Ver todos</a>
+    </div>
+    <div id="cartas" class="cartas"></div>
+  </section>
+
+  <section id="vista-error" class="tarjeta" hidden>
+    <h2>No encontré a esa persona</h2>
+    <p>Revisa que el nombre esté bien escrito. Si todavía no abre ningún sobre, aún no aparece aquí.</p>
+    <a href="./" class="volver">← Ver todos</a>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="m-nombre">
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+    <img id="m-img" alt="">
+    <div class="m-info">
+      <h3 id="m-nombre"></h3>
+      <p id="m-tipo" class="nota"></p>
+      <p id="m-desc"></p>
+      <div id="m-versiones" class="m-versiones"></div>
+    </div>
+  </div>
+</div>
+
+<footer><span id="actualizado"></span></footer>
+<script src="album.js"></script>
+</body>
+</html>
