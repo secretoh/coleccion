@@ -70,14 +70,17 @@ function pintarCartas() {
   $('cartas').innerHTML = lista.map(c => {
     const vs = actual.cartas[c.id], m = mejor(vs);
     const cant = vs ? Object.values(vs).reduce((a, b) => a + b, 0) : 0;
-    return `<button class="carta${vs ? '' : ' falta'}" data-id="${esc(c.id)}" aria-label="${esc(vs ? c.nombre : 'Carta ' + c.id + ' (no la tienes)')}">
+    return `<button class="carta${vs ? '' : ' falta'}" data-id="${esc(c.id)}" aria-label="${esc(vs ? c.nombre : 'Carta ' + num(c) + ' (no la tienes)')}">
       <img loading="lazy" src="${img(c.id, vs ? m : 'monochrome')}" alt="" onerror="this.onerror=null;this.src='${img(c.id, 'color')}'">
-      <span class="num">#${esc(c.id)}</span>${cant > 1 ? `<span class="cant">×${cant}</span>` : ''}
+      <span class="num">#${num(c)}</span>${cant > 1 ? `<span class="cant">×${cant}</span>` : ''}
       <span class="pie">${vs ? esc(c.nombre) : '???'}</span>
       <span class="chips">${vs ? VERSIONES.filter(v => vs[v]).map(v => `<i class="chip ${v}" title="${NOMBRE[v]}: ${vs[v]}"></i>`).join('') : ''}</span>
     </button>`;
   }).join('') || '<p class="nota">No hay cartas en esta lista.</p>';
 }
+
+// número que ve el viewer: el lugar de la carta en el orden (lo eliges en «Mis cartas»)
+const num = c => String(c.numero ?? c.id).padStart(3, '0');
 
 function abrirCarta(id) {
   const c = D.cartas.find(x => x.id === id), vs = actual?.cartas[id];
@@ -90,7 +93,7 @@ function abrirCarta(id) {
   };
   $('m-nombre').textContent = c.nombre;
   $('m-tipo').textContent = c.tipo === 'Monstruo'
-    ? `${c.clase} / ${c.atributo} · Nivel ${c.nivel} · ATK ${c.atk} · DEF ${c.def}` : `Carta de ${c.tipo}`;
+    ? `${c.clase} / ${c.atributo} · Nivel ${c.nivel} · ATK ${c.atk} · DEF ${c.def}` : c.tipo ? `Carta de ${c.tipo}` : '';
   $('m-desc').textContent = c.descripcion || '';
   $('m-versiones').innerHTML = VERSIONES.map(x => `<button data-v="${x}" ${vs[x] ? '' : 'disabled'}>${NOMBRE[x]}${vs[x] ? ' ×' + vs[x] : ''}</button>`).join('');
   $('m-versiones').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { v = b.dataset.v; pinta(); } };
