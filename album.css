@@ -48,7 +48,7 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .ranking .num { font-variant-numeric: tabular-nums; color: var(--suave); }
 .ranking .mini { display: block; height: 4px; border-radius: 2px; background: #ffffff18; margin-top: 4px; overflow: hidden; }
 .ranking .mini i { display: block; height: 100%; background: linear-gradient(90deg, var(--acento), var(--oro)); }
-.v-holo { color: var(--holo); } .v-oro { color: var(--v-oro); } .v-galaxia { color: var(--galaxia); }
+.v-monochrome { color: #b8b8b8; } .v-holo { color: var(--holo); } .v-oro { color: var(--v-oro); } .v-galaxia { color: var(--galaxia); }
 .v-diamante { background: linear-gradient(90deg, #ff7a7a, #ffe07a, #7affa0, #7ad8ff, #c77aff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .perfil { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 1.2fr) auto; gap: 24px; align-items: center; }
 @media (max-width: 900px) { .perfil { grid-template-columns: 1fr; } }
@@ -71,7 +71,10 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 }
 .carta:hover { transform: translateY(-4px); }
 .carta img { width: 100%; aspect-ratio: 222 / 322; display: block; border-radius: 8px; image-rendering: pixelated; background: #00000040; }
-.carta.falta img { opacity: .35; filter: grayscale(1); }
+/* carta que falta: un signo de interrogación grande en vez de la imagen */
+.carta .incognita { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 222 / 322; border-radius: 8px;
+  background: repeating-linear-gradient(45deg, #ffffff08 0 10px, transparent 10px 20px), #00000059; border: 2px dashed #ffffff26;
+  font: 700 clamp(56px, 9vw, 96px)/1 "Segoe UI", system-ui, sans-serif; color: #ffffff38; }
 .carta .num { position: absolute; top: 6px; left: 6px; font-size: 11px; background: #000a; padding: 1px 6px; border-radius: 4px; }
 .carta .cant { position: absolute; top: 6px; right: 6px; font-size: 12px; font-weight: 700; background: var(--oro); color: #2a0a3d; padding: 0 7px; border-radius: 10px; }
 .carta .pie { display: block; font-size: 13px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -79,7 +82,7 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .carta .chips { display: flex; justify-content: center; gap: 3px; margin-top: 3px; min-height: 8px; }
 .chip { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .chip.color { background: var(--normal); } .chip.holo { background: var(--holo); } .chip.oro { background: var(--v-oro); }
-.chip.galaxia { background: var(--galaxia); } .chip.diamante { background: conic-gradient(#ff7a7a, #ffe07a, #7affa0, #7ad8ff, #c77aff, #ff7a7a); }
+.chip.galaxia { background: var(--galaxia); } .chip.monochrome { background: #8a8a8a; } .chip.diamante { background: conic-gradient(#ff7a7a, #ffe07a, #7affa0, #7ad8ff, #c77aff, #ff7a7a); }
 .modal { position: fixed; inset: 0; background: #08020fd9; display: grid; place-items: center; z-index: 20; padding: 16px; }
 .modal[hidden] { display: none; }
 .modal-caja { position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 340px); gap: 24px; background: var(--tarjeta);

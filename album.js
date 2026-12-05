@@ -1,11 +1,14 @@
 'use strict';
 // Colección de cartas (página web): lee datos.json (que genera el juego) y muestra el progreso de cada viewer.
-const VERSIONES = ['color', 'holo', 'oro', 'galaxia', 'diamante'];
-const NOMBRE = { color: 'Normal', holo: 'Holo', oro: 'Oro', galaxia: 'Galaxia', diamante: 'Diamante' };
+// rarezas de menos a más valiosa (los nombres de la izquierda son los de los archivos)
+const VERSIONES = ['monochrome', 'color', 'diamante', 'holo', 'oro', 'galaxia'];
+const ESPECIALES = ['diamante', 'holo', 'oro', 'galaxia'];
+const NOMBRE = { monochrome: 'Monochrome', color: 'Normal', diamante: 'Rare', holo: 'Super Rare', oro: 'Ultra Rare', galaxia: 'Rare Galaxy' };
 const $ = id => document.getElementById(id);
 let D = null, actual = null, filtro = 'todas';
 
-const img = (id, v) => `cartas/${encodeURIComponent(id)}_${v}.png`;
+// imagen de una carta: las cartas con copias livianas usan .webp (y una miniatura en la lista); las demás, .png
+const img = (c, v, mini) => `cartas/${encodeURIComponent(c.id)}_${v}${c.web ? (mini ? '_mini' : '') + '.webp' : '.png'}`;
 const mejor = vs => [...VERSIONES].reverse().find(v => vs && vs[v]) || null;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -64,14 +67,15 @@ function pintarCartas() {
     const vs = actual.cartas[c.id];
     if (filtro === 'tengo') return !!vs;
     if (filtro === 'faltan') return !vs;
-    if (filtro === 'brillantes') return vs && VERSIONES.slice(1).some(v => vs[v]);
+    if (filtro === 'brillantes') return vs && ESPECIALES.some(v => vs[v]);
     return true;
   });
   $('cartas').innerHTML = lista.map(c => {
     const vs = actual.cartas[c.id], m = mejor(vs);
     const cant = vs ? Object.values(vs).reduce((a, b) => a + b, 0) : 0;
     return `<button class="carta${vs ? '' : ' falta'}" data-id="${esc(c.id)}" aria-label="${esc(vs ? c.nombre : 'Carta ' + num(c) + ' (no la tienes)')}">
-      <img loading="lazy" src="${img(c.id, vs ? m : 'monochrome')}" alt="" onerror="this.onerror=null;this.src='${img(c.id, 'color')}'">
+      ${vs ? `<img loading="lazy" src="${img(c, m, true)}" alt="" onerror="this.onerror=null;this.src='${img(c, 'color', true)}'">`
+        : '<span class="incognita" aria-hidden="true">?</span>'}
       <span class="num">#${num(c)}</span>${cant > 1 ? `<span class="cant">×${cant}</span>` : ''}
       <span class="pie">${vs ? esc(c.nombre) : '???'}</span>
       <span class="chips">${vs ? VERSIONES.filter(v => vs[v]).map(v => `<i class="chip ${v}" title="${NOMBRE[v]}: ${vs[v]}"></i>`).join('') : ''}</span>
@@ -87,8 +91,8 @@ function abrirCarta(id) {
   if (!c || !vs) return;            // las que no tiene no se pueden abrir
   let v = mejor(vs);
   const pinta = () => {
-    $('m-img').src = img(c.id, v); $('m-img').alt = `${c.nombre} (${NOMBRE[v]})`;
-    $('m-img').onerror = () => { $('m-img').onerror = null; $('m-img').src = img(c.id, 'color'); };
+    $('m-img').src = img(c, v); $('m-img').alt = `${c.nombre} (${NOMBRE[v]})`;
+    $('m-img').onerror = () => { $('m-img').onerror = null; $('m-img').src = img(c, 'color'); };
     $('m-versiones').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   };
   $('m-nombre').textContent = c.nombre;
