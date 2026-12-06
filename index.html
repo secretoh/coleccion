@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Colección de cartas</title>
+<link rel="icon" href="starchip.svg">
 <link rel="stylesheet" href="album.css">
 </head>
 <body>
@@ -12,7 +13,11 @@
     <span class="ojo">𓂀</span>
     <div>
       <h1 id="titulo">Colección de cartas</h1>
-      <p class="sub">La colección de cada viewer del chat</p>
+      <nav class="menu" aria-label="Secciones">
+        <a href="./" data-menu="inicio">Leaderboard</a>
+        <a href="?ver=logros" data-menu="logros">Logros</a>
+        <a href="?ver=tienda" data-menu="tienda">Tienda</a>
+      </nav>
     </div>
   </div>
   <form id="buscar" class="buscar" autocomplete="off">
@@ -24,48 +29,105 @@
 </header>
 
 <main>
+  <!-- Inicio: leaderboard -->
   <section id="vista-inicio" class="inicio">
     <div class="tarjeta">
-      <h2>Coleccionistas</h2>
+      <h2>Leaderboard</h2>
+      <div class="pestanas" role="tablist" aria-label="Tabla">
+        <button role="tab" data-tabla="mes" aria-selected="true">Mes</button>
+        <button role="tab" data-tabla="historico" aria-selected="false">Histórico</button>
+        <button role="tab" data-tabla="logros" aria-selected="false">Logros</button>
+        <button role="tab" data-tabla="coleccion" aria-selected="false">Colección</button>
+        <button role="tab" data-tabla="rarezas" aria-selected="false">Rarezas</button>
+      </div>
+      <div id="premio" class="premio" hidden>
+        <p id="premio-texto" class="premio-titulo"></p>
+        <p id="premio-reclamar" class="nota"></p>
+        <a id="premio-discord" class="boton" target="_blank" rel="noopener" hidden>Ir al Discord</a>
+        <p class="nota">Pregunta en el chat cómo va el mes con <code>!top3</code>. ¿Prefieres no aparecer en esta página? Escribe <code>!ocultarme</code> (y <code>!mostrarme</code> para volver).</p>
+      </div>
+      <p id="tabla-nota" class="nota tabla-nota"></p>
       <ol id="ranking" class="ranking"></ol>
-      <p id="sin-datos" class="nota" hidden>Todavía nadie ha abierto sobres.</p>
+      <p id="sin-datos" class="nota" hidden>Todavía no hay nadie en esta tabla.</p>
     </div>
-    <div class="tarjeta ayuda">
-      <h2>¿Cómo consigo cartas?</h2>
-      <p>Abre sobres en el stream canjeando puntos de canal o con bits. Cada sobre trae 3 cartas y a veces sale una carta con rareza: <b class="v-diamante">Rare</b>, <b class="v-holo">Super Rare</b>, <b class="v-oro">Ultra Rare</b> o <b class="v-galaxia">Rare Galaxy</b> (la más difícil). Algunos sobres salen en <b class="v-monochrome">Monochrome</b>, la rareza más baja.</p>
-      <p>De vez en cuando aparece un mercader raro. Escribe <code>!comprar</code> en el chat para conocer su precio.</p>
-      <p>En el chat: <code>!coleccion</code> muestra tu progreso y te da el enlace a esta página.</p>
+    <div class="columna">
+      <div id="ganadores" class="tarjeta" hidden>
+        <h2>Ganadores anteriores</h2>
+        <div id="ganadores-lista"></div>
+      </div>
+      <div class="tarjeta ayuda">
+        <h2>¿Cómo consigo cartas?</h2>
+        <p>Abre sobres en el stream canjeando puntos de canal o con bits. Cada sobre trae 3 cartas y a veces sale una carta con rareza: <b class="v-diamante">Rare</b>, <b class="v-holo">Super Rare</b>, <b class="v-oro">Ultra Rare</b> o <b class="v-galaxia">Rare Galaxy</b> (la más difícil). Algunos sobres salen en <b class="v-monochrome">Monochrome</b>, la rareza más baja.</p>
+        <p>De vez en cuando aparece un mercader raro. Escribe <code>!comprar</code> en el chat para conocer su precio.</p>
+        <h2 class="con-estrella"><img src="starchip.svg" alt="" class="estrella"> Logros y Starchips</h2>
+        <p>Cada <a href="?ver=logros">logro</a> da puntos y <b class="dorado">Starchips ★</b>, la moneda del juego. También ganas Starchips vendiendo tus cartas repetidas.</p>
+        <p>En el chat: <code>!coleccion</code> tu progreso · <code>!logros</code> tus logros · <code>!starchips</code> tu saldo · <code>!vender repetidas</code> vende tus repetidas en Monochrome y Normal.</p>
+        <p id="como-puntos" class="nota"></p>
+      </div>
     </div>
   </section>
 
+  <!-- Todos los logros -->
+  <section id="vista-logros" hidden>
+    <div class="tarjeta">
+      <h2>Logros</h2>
+      <p class="nota">Cada logro da puntos para el leaderboard y Starchips ★. Un logro ganado no se pierde nunca. Debajo de cada uno ves cuántos jugadores lo tienen.</p>
+    </div>
+    <div id="logros-todos"></div>
+  </section>
+
+  <!-- Tienda de lucimiento -->
+  <section id="vista-tienda" hidden>
+    <div class="tarjeta">
+      <h2 class="con-estrella"><img src="starchip.svg" alt="" class="estrella"> Tienda de lucimiento</h2>
+      <p class="nota">Todo se compra con Starchips y se ve aquí, en la colección y en el stream cuando abres un sobre. Para comprar o ponerte algo escribe en el chat <code>!usar código</code> (para comprar, el bot te pide que lo escribas otra vez para confirmar). Para sacártelo: <code>!quitar titulo</code>, <code>!quitar color</code> o <code>!quitar marco</code>. Lo que compras es tuyo para siempre.</p>
+    </div>
+    <div id="tienda-lista"></div>
+  </section>
+
+  <!-- Colección y logros de un viewer -->
   <section id="vista-usuario" hidden>
     <div class="perfil tarjeta">
-      <div>
-        <h2 id="nombre"></h2>
-        <p id="detalle" class="nota"></p>
+      <div class="quien">
+        <span id="avatar-caja" class="avatar-caja"></span>
+        <div>
+          <h2 id="nombre"></h2>
+          <p id="titulo-usuario" class="titulo-u" hidden></p>
+          <p id="detalle" class="nota"></p>
+        </div>
       </div>
       <div class="progreso">
         <div class="barra"><div id="barra"></div></div>
         <p id="porcentaje"></p>
       </div>
-      <ul id="versiones" class="versiones"></ul>
+      <ul id="cifras" class="versiones cifras"></ul>
     </div>
-    <div class="filtros">
-      <div class="botones" role="group" aria-label="Mostrar">
-        <button data-filtro="todas" class="activo">Todas</button>
-        <button data-filtro="tengo">Las que tengo</button>
-        <button data-filtro="faltan">Me faltan</button>
-        <button data-filtro="brillantes">Rarezas especiales</button>
+    <ul id="versiones" class="versiones rarezas-cuenta"></ul>
+    <div class="pestanas sub" role="tablist" aria-label="Ver">
+      <button role="tab" data-ver="cartas" aria-selected="true">Cartas</button>
+      <button role="tab" data-ver="logros" aria-selected="false">Logros</button>
+    </div>
+    <div id="parte-cartas">
+      <div class="filtros">
+        <div class="botones" role="group" aria-label="Mostrar">
+          <button data-filtro="todas" class="activo">Todas</button>
+          <button data-filtro="tengo">Las que tengo</button>
+          <button data-filtro="faltan">Me faltan</button>
+          <button data-filtro="brillantes">Rarezas especiales</button>
+        </div>
+        <a href="./" class="volver">← Leaderboard</a>
       </div>
-      <a href="./" class="volver">← Ver todos</a>
+      <div id="cartas" class="cartas"></div>
     </div>
-    <div id="cartas" class="cartas"></div>
+    <div id="parte-logros" hidden>
+      <div id="logros-usuario"></div>
+    </div>
   </section>
 
   <section id="vista-error" class="tarjeta" hidden>
     <h2>No encontré a esa persona</h2>
     <p>Revisa que el nombre esté bien escrito. Si todavía no abre ningún sobre, aún no aparece aquí.</p>
-    <a href="./" class="volver">← Ver todos</a>
+    <a href="./" class="volver">← Leaderboard</a>
   </section>
 </main>
 

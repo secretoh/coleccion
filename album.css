@@ -35,15 +35,12 @@ h2 { margin: 0 0 12px; font-size: 20px; }
 code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(--oro); }
 .inicio { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; }
 @media (max-width: 800px) { .inicio { grid-template-columns: 1fr; } }
-.ranking { list-style: none; margin: 0; padding: 0; counter-reset: pos; }
-.ranking li { counter-increment: pos; }
 .ranking a {
-  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 32px 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
   padding: 8px 10px; border-radius: 8px; color: var(--texto); text-decoration: none;
 }
+.ranking { list-style: none; margin: 0; padding: 0; }
 .ranking a:hover { background: #ffffff10; }
-.ranking a::before { content: counter(pos); font-weight: 700; color: var(--suave); text-align: center; }
-.ranking li:nth-child(1) a::before { content: "1"; color: var(--oro); }
 .ranking .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ranking .num { font-variant-numeric: tabular-nums; color: var(--suave); }
 .ranking .mini { display: block; height: 4px; border-radius: 2px; background: #ffffff18; margin-top: 4px; overflow: hidden; }
@@ -96,3 +93,77 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .m-versiones button[aria-pressed="true"] { border-color: var(--oro); }
 .m-versiones button:disabled { opacity: .35; cursor: default; }
 footer { text-align: center; color: var(--suave); font-size: 13px; padding: 0 0 24px; }
+
+/* ---------- leaderboard, logros y perfil ---------- */
+.menu { display: flex; gap: 14px; margin-top: 2px; }
+.menu a { color: var(--suave); text-decoration: none; font-weight: 600; font-size: 15px; padding: 2px 0; border-bottom: 2px solid transparent; }
+.menu a:hover { color: var(--texto); }
+.menu a[aria-current="page"] { color: var(--oro); border-bottom-color: var(--oro); }
+.columna { display: flex; flex-direction: column; gap: 20px; }
+.estrella { width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+.con-estrella { margin-top: 18px; }
+.dorado { color: var(--oro); }
+.pestanas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.pestanas button { padding: 7px 14px; border-radius: 999px; border: 2px solid var(--borde); background: #00000040; color: var(--suave); font-weight: 600; }
+.pestanas button[aria-selected="true"] { background: var(--acento); border-color: var(--acento); color: #1a0629; }
+.pestanas.sub { margin: 20px 0 0; }
+.tabla-nota { font-size: 14px; margin-bottom: 10px; }
+.premio { border: 2px solid var(--oro); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+  background: linear-gradient(135deg, #ffd75a22, #b46cff22); }
+.premio-titulo { margin: 0 0 4px; font-weight: 700; font-size: 17px; color: var(--oro); }
+.boton { display: inline-block; margin-top: 10px; padding: 7px 14px; border-radius: 8px; background: #5865f2; color: #fff; font-weight: 600; text-decoration: none; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center;
+  background: hsl(var(--tono, 270) 45% 32%); color: #fff; font-weight: 700; font-size: 18px; border: 2px solid #ffffff22; flex: none; }
+.avatar.grande { width: 72px; height: 72px; font-size: 30px; border-width: 3px; }
+.ranking .pos { font-weight: 700; color: var(--suave); text-align: center; font-variant-numeric: tabular-nums; }
+.ranking .quien-fila { min-width: 0; }
+.ranking .sub { display: block; font-size: 13px; color: var(--suave); }
+.etiqueta { font-size: 11px; color: var(--suave); border: 1px solid var(--borde); border-radius: 6px; padding: 0 6px; margin-left: 4px; white-space: nowrap; }
+.fila.medalla-1 .pos { color: var(--oro); } .fila.medalla-1 .avatar { border-color: var(--oro); }
+.fila.medalla-2 .pos { color: #d6dde9; } .fila.medalla-2 .avatar { border-color: #d6dde9; }
+.fila.medalla-3 .pos { color: #e09a5a; } .fila.medalla-3 .avatar { border-color: #e09a5a; }
+.fila.medalla-1 a { background: #ffd75a14; }
+.mes-ganadores + .mes-ganadores { margin-top: 14px; }
+.mes-ganadores h3 { margin: 0 0 6px; font-size: 16px; color: var(--suave); }
+.ranking.compacto a { padding: 5px 8px; }
+.ranking.compacto .avatar { width: 32px; height: 32px; font-size: 15px; }
+.ranking.compacto a { grid-template-columns: 24px 32px minmax(0, 1fr) auto; }
+/* logros */
+.grupo-logros { margin-top: 22px; }
+.grupo-logros h3 { margin: 0 0 10px; font-size: 18px; }
+.logros { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.logro { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--tarjeta); border: 2px solid var(--borde); }
+.logro .trofeo { font-size: 30px; line-height: 1; }
+.logro b { display: block; }
+.logro p { margin: 2px 0 6px; font-size: 14px; color: var(--suave); }
+.logro small { display: block; font-size: 12px; color: var(--suave); }
+.logro .fecha { color: var(--oro); }
+.logro .titulo-premio { color: var(--acento); }
+.logro.nivel-bronce { border-color: #8a5a32; } .logro.nivel-plata { border-color: #8d97a8; }
+.logro.nivel-oro { border-color: #b8902a; } .logro.nivel-platino { border-color: #7fd6ec; background: linear-gradient(135deg, #7fd6ec1c, var(--tarjeta)); }
+.logro.falta { opacity: .45; border-style: dashed; }
+.logro.falta .trofeo { filter: grayscale(1); }
+.logro.tiene { box-shadow: 0 0 0 1px #ffffff14, 0 4px 18px #00000055; }
+.resumen-logros { margin-top: 16px; }
+/* perfil */
+.quien { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.cifras b { color: var(--oro); }
+.rarezas-cuenta { margin-top: 14px; }
+.tarjeta p a, .logro a { color: var(--acento); }
+.avatar-caja { display: inline-flex; flex: none; }
+
+/* ---------- tienda de lucimiento ---------- */
+.marco { display: inline-flex; padding: 3px; border-radius: 50%; background: var(--marco); box-shadow: 0 0 8px var(--brillo); flex: none; }
+.marco > .avatar { width: 34px; height: 34px; border: 0; }
+.marco.grande > .avatar { width: 66px; height: 66px; }
+.ranking.compacto .marco > .avatar { width: 26px; height: 26px; }
+.titulo-u { display: block; font-size: 12px; font-weight: 600; color: var(--oro); letter-spacing: .3px; }
+#titulo-usuario { font-size: 14px; margin: 0; }
+.objeto { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--tarjeta); border: 2px solid var(--borde); }
+.objeto.exclusivo { border-color: #7fd6ec; background: linear-gradient(135deg, #7fd6ec14, var(--tarjeta)); }
+.objeto .vista { min-width: 96px; display: flex; justify-content: center; }
+.objeto p { margin: 2px 0 6px; font-size: 14px; color: var(--suave); }
+.muestra { display: block; text-align: center; }
+.fila .marco ~ .quien-fila, .fila .avatar ~ .quien-fila { min-width: 0; }
+.objeto code { white-space: nowrap; font-size: 13px; }
+.objeto > div:last-child { min-width: 0; }
