@@ -1,0 +1,99 @@
+/* Lucimiento de la tienda (ver lucimiento.js): la cinta del título, el color del nombre y el marco con su adorno.
+   Lo usan la colección web, el duelo y el top 3. Variables que puede poner cada página:
+   --lu-sombra: sombra del nombre en degradado (por defecto, una línea oscura abajo);
+   --lado: el tamaño de la foto con su marco, para dejar lugar a los adornos que salen (alas, llamas, ojo, escarabajo). */
+
+/* ---------------- título: una cinta con las puntas cortadas; el material dice de dónde salió */
+.lu-placa {
+  --t1: #fff3a8; --t2: #d9a21c; --tt: #3a2500;
+  display: inline-flex; align-items: center; gap: .3em; max-width: 100%; vertical-align: middle; box-sizing: border-box;
+  padding: .1em 1.35em .14em; clip-path: polygon(0 0, 100% 0, calc(100% - .62em) 50%, 100% 100%, 0 100%, .62em 50%);
+  font-weight: 700; letter-spacing: .04em; line-height: 1.35; white-space: nowrap; color: var(--tt); text-shadow: none;
+  background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: inset 0 .16em 0 #ffffff59, inset 0 -.16em 0 #00000047;
+}
+.lu-placa > span { overflow: hidden; text-overflow: ellipsis; }
+.lu-placa > i { font-style: normal; font-size: .85em; }
+.lu-p-piedra    { --t1: #eddcb6; --t2: #b39566; --tt: #2f2412; }
+.lu-p-bronce    { --t1: #f0b278; --t2: #9a5424; --tt: #2b1405; }
+.lu-p-plata     { --t1: #f6f8fc; --t2: #9aa5b8; --tt: #1d2330; }
+.lu-p-oro       { --t1: #fff3a8; --t2: #d9a21c; --tt: #3a2500; }
+.lu-p-lapis     { --t1: #5a86ff; --t2: #1d2f8a; --tt: #ffe48a; }
+.lu-p-malaquita { --t1: #46dca2; --t2: #0f6b4a; --tt: #effff7; }
+.lu-p-amatista  { --t1: #c88aff; --t2: #5b1f9c; --tt: #fff3ff; }
+/* Faraón: oro con franjas azules, y el texto sobre una franja clara */
+.lu-p-faraon { --tt: #10206b;
+  background: repeating-linear-gradient(90deg, #ffe27a 0 .45em, #f0c23a .45em .5em, #2a4bd6 .5em .62em, #f0c23a .62em .68em), linear-gradient(#fff3a8, #d9a21c);
+  background-blend-mode: multiply; }
+.lu-p-faraon > span { background: #fff3c4; border-radius: .3em; padding: 0 .3em; }
+/* Rey de los juegos y campeón del mes: oro con un brillo que pasa */
+.lu-p-rey, .lu-p-campeon {
+  background: linear-gradient(105deg, transparent 35%, #ffffffcc 47%, transparent 59%) 200% 0 / 250% 100% no-repeat, linear-gradient(180deg, #fff3a8, #d9a21c);
+  animation: lu-placa-brillo 3.2s linear infinite; }
+@keyframes lu-placa-brillo { from { background-position: 160% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
+/* galaxia: fondo de noche con estrellas que pasan */
+.lu-p-galaxia { --tt: #f6e8ff;
+  background: radial-gradient(1.2px 1.2px at 12% 30%, #fff 60%, transparent 70%), radial-gradient(1px 1px at 37% 70%, #fff 60%, transparent 70%),
+              radial-gradient(1.4px 1.4px at 63% 25%, #fff 60%, transparent 70%), radial-gradient(1px 1px at 88% 65%, #fff 60%, transparent 70%),
+              linear-gradient(90deg, #1a0b3d, #3b1680, #1a3a80);
+  background-size: 4em 100%, 4em 100%, 4em 100%, 4em 100%, 100% 100%; animation: lu-estrellas 6s linear infinite; }
+@keyframes lu-estrellas { to { background-position: 4em 0, 4em 0, 4em 0, 4em 0, 0 0; } }
+
+/* ---------------- nombre en degradado o animado (--g: el degradado, lo pone lucimiento.js) */
+.lu-n { color: transparent; background-image: var(--g); -webkit-background-clip: text; background-clip: text;
+  text-shadow: none !important; filter: drop-shadow(var(--lu-sombra, 0 1px 0 #000a)); }
+.lu-e-brillo { background-image: linear-gradient(100deg, transparent 40%, #fffbe6 48%, transparent 56%), var(--g);
+  background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; animation: lu-brillo 2.8s linear infinite; }
+@keyframes lu-brillo { from { background-position: 170% 0, 0 0; } to { background-position: -70% 0, 0 0; } }
+.lu-e-arcoiris { background-size: 200% 100%; animation: lu-correr 3.5s linear infinite; }
+@keyframes lu-correr { to { background-position: 200% 0; } }
+.lu-e-galaxia { background-image: radial-gradient(1.5px 1.5px at 20% 35%, #fff 60%, transparent 70%), radial-gradient(1.5px 1.5px at 70% 60%, #fff 60%, transparent 70%), var(--g);
+  background-size: 34px 100%, 47px 100%, 200% 100%; animation: lu-galaxia 5s linear infinite; }
+@keyframes lu-galaxia { to { background-position: 34px 0, -47px 0, 200% 0; } }
+.lu-e-fuego { background-size: 100% 180%; animation: lu-fuego .9s ease-in-out infinite alternate; }
+@keyframes lu-fuego { from { background-position: 0 0; } to { background-position: 0 70%; } }
+
+/* ---------------- marco: el aro (pintado en .lu-aro) va detrás de la foto; los adornos, delante (las llamas, detrás del aro) */
+.lu-m { position: relative; isolation: isolate; overflow: visible; background: none !important; }
+.lu-m > .lu-aro { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; background: var(--mc, var(--marco)); }
+.lu-m > :not(.lu-aro):not(.lu-orn) { position: relative; z-index: 2; }
+.lu-m > .lu-orn { position: absolute; z-index: 3; pointer-events: none; overflow: visible; }
+.lu-m > .lu-llamas { z-index: 0; }
+.lu-redondo, .lu-redondo > .lu-aro { border-radius: 50%; }
+.lu-cubre { inset: 0; width: 100%; height: 100%; }
+/* destello que da vueltas (plata, oro, ojo) y aro que gira (cristal, platino) */
+.lu-m-grabado > .lu-aro::after, .lu-m-alas > .lu-aro::after, .lu-m-ojo > .lu-aro::after {
+  content: ''; position: absolute; inset: -30%; background: conic-gradient(from 0deg, transparent 0 80%, #ffffffdd 88%, transparent 96%);
+  animation: lu-girar 3.5s linear infinite; }
+.lu-m-prisma > .lu-aro::before, .lu-m-aurora > .lu-aro::before { content: ''; position: absolute; inset: -30%; background: var(--mc); animation: lu-girar 4s linear infinite; }
+.lu-m-aurora > .lu-aro::before { animation-duration: 7s; animation-direction: reverse; }
+.lu-m-prisma { box-shadow: 0 0 12px #b46cff88; }
+.lu-m-aurora { box-shadow: 0 0 14px #b8f2ffaa; }
+.lu-m-llamas { box-shadow: 0 0 14px #ff6a1f88; }
+@keyframes lu-girar { to { transform: rotate(360deg); } }
+.lu-destello { width: 30%; height: 30%; right: -8%; top: -8%; animation: lu-titila 2.4s steps(1) infinite; }
+@keyframes lu-titila { 0%, 70% { opacity: 0; transform: scale(.4); } 75% { opacity: 1; transform: scale(1); } 85% { opacity: .8; transform: scale(.6); } 95%, 100% { opacity: 0; } }
+.lu-chispa { inset: 0; animation: lu-girar 2.8s linear infinite; }
+.lu-chispa::before { content: ''; position: absolute; left: 50%; top: -3%; width: 12%; height: 12%; min-width: 4px; min-height: 4px; transform: translateX(-50%);
+  background: #fff; border-radius: 50%; box-shadow: 0 0 5px 2px #b8f2ff, 0 0 12px 3px #7fd6ec; }
+/* alas a los lados, ojo encima, escarabajo debajo, llamas alrededor */
+.lu-ala { width: 62%; height: 48%; top: 24%; }
+.lu-ala-der { left: 94%; }
+.lu-ala-izq { right: 94%; transform: scaleX(-1); }
+.lu-ojo { width: 70%; left: 15%; top: -31%; }
+.lu-escarabajo { width: 125%; left: -12.5%; bottom: -24%; }
+.lu-llamas { left: -22%; top: -22%; width: 144%; height: 144%; }
+.lu-llama { transform-box: fill-box; transform-origin: 50% 100%; animation: lu-llama .45s ease-in-out infinite alternate; }
+@keyframes lu-llama { from { transform: scaleY(.72) scaleX(1.06); } to { transform: scaleY(1.12) scaleX(.9); } }
+/* lugar para los adornos que salen del marco */
+.lu-m-alas { margin-inline: calc(var(--lado, 40px) * .58); }
+.lu-m-llamas { margin: calc(var(--lado, 40px) * .2); }
+.lu-m-ojo { margin-top: calc(var(--lado, 40px) * .3); }
+.lu-m-escarabajo { margin-bottom: calc(var(--lado, 40px) * .22); margin-inline: calc(var(--lado, 40px) * .14); }
+
+/* ---------------- un nombre largo en dos líneas (lo pone Lucimiento.ajustarNombre en los overlays) */
+.lu-2l { white-space: normal !important; overflow-wrap: anywhere; text-overflow: clip !important; text-wrap: balance; }
+.lu-2l-corta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lu-placa, .lu-n, .lu-m *, .lu-m *::before, .lu-m *::after { animation: none !important; }
+}

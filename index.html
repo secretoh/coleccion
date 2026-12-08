@@ -6,6 +6,7 @@
 <title>Colección de cartas</title>
 <link rel="icon" href="starchip.svg">
 <link rel="stylesheet" href="album.css">
+<link rel="stylesheet" href="lucimiento.css">
 </head>
 <body>
 <header class="cabecera">
@@ -39,6 +40,7 @@
         <button role="tab" data-tabla="logros" aria-selected="false">Logros</button>
         <button role="tab" data-tabla="coleccion" aria-selected="false">Colección</button>
         <button role="tab" data-tabla="rarezas" aria-selected="false">Rarezas</button>
+        <button role="tab" data-tabla="duelistas" aria-selected="false">Duelistas</button>
       </div>
       <div id="premio" class="premio" hidden>
         <p id="premio-texto" class="premio-titulo"></p>
@@ -61,7 +63,7 @@
         <p>De vez en cuando aparece un mercader raro. Escribe <code>!comprar</code> en el chat para conocer su precio.</p>
         <h2 class="con-estrella"><img src="starchip.svg" alt="" class="estrella"> Logros y Starchips</h2>
         <p>Cada <a href="?ver=logros">logro</a> da puntos y <b class="dorado">Starchips ★</b>, la moneda del juego. También ganas Starchips vendiendo tus cartas repetidas.</p>
-        <p>En el chat: <code>!coleccion</code> tu progreso · <code>!logros</code> tus logros · <code>!starchips</code> tu saldo · <code>!vender repetidas</code> vende tus repetidas en Monochrome y Normal.</p>
+        <p>En el chat: <code>!coleccion</code> tu progreso · <code>!logros</code> tus logros · <code>!starchips</code> tu saldo · <code>!vender repetidas</code> vende tus repetidas en Monochrome y Normal · <code>!deck</code> tu deck para los duelos · <code>!nivel</code> tu nivel de duelista.</p>
         <p id="como-puntos" class="nota"></p>
       </div>
     </div>
@@ -80,7 +82,7 @@
   <section id="vista-tienda" hidden>
     <div class="tarjeta">
       <h2 class="con-estrella"><img src="starchip.svg" alt="" class="estrella"> Tienda de lucimiento</h2>
-      <p class="nota">Todo se compra con Starchips y se ve aquí, en la colección y en el stream cuando abres un sobre. Para comprar o ponerte algo escribe en el chat <code>!usar código</code> (para comprar, el bot te pide que lo escribas otra vez para confirmar). Para sacártelo: <code>!quitar titulo</code>, <code>!quitar color</code> o <code>!quitar marco</code>. Lo que compras es tuyo para siempre.</p>
+      <p class="nota">Todo se compra con Starchips y se ve aquí, en la colección, y en el stream: cuando abres un sobre, en los duelos y en el top 3. Para comprar o ponerte algo escribe en el chat <code>!usar código</code> (para comprar, el bot te pide que lo escribas otra vez para confirmar). Para sacártelo: <code>!quitar titulo</code>, <code>!quitar color</code> o <code>!quitar marco</code>. Lo que compras es tuyo para siempre.</p>
     </div>
     <div id="tienda-lista"></div>
   </section>
@@ -100,6 +102,11 @@
         <div class="barra"><div id="barra"></div></div>
         <p id="porcentaje"></p>
       </div>
+      <div id="duelista" class="duelista" hidden>
+        <div class="duelista-cab"><span id="duelista-nivel" class="nivel-insignia"></span><b id="duelista-rango"></b><span id="duelista-record" class="nota"></span></div>
+        <div class="barra barra-xp"><div id="barra-xp"></div></div>
+        <p id="duelista-xp" class="nota"></p>
+      </div>
       <ul id="cifras" class="versiones cifras"></ul>
     </div>
     <ul id="versiones" class="versiones rarezas-cuenta"></ul>
@@ -114,10 +121,39 @@
           <button data-filtro="tengo">Las que tengo</button>
           <button data-filtro="faltan">Me faltan</button>
           <button data-filtro="brillantes">Rarezas especiales</button>
+          <button data-filtro="nuevas">Nuevas <span id="cuenta-nuevas" class="burbuja" hidden></span></button>
+          <button data-filtro="deck">Mi deck</button>
         </div>
         <a href="./" class="volver">← Leaderboard</a>
       </div>
+      <div class="herramientas">
+        <label class="lupa"><span aria-hidden="true">🔍</span><span class="oculto">Buscar carta</span>
+          <input id="buscar-carta" type="search" placeholder="Buscar carta (nombre o número)" autocomplete="off"></label>
+        <label class="orden">Ordenar
+          <select id="orden">
+            <option value="numero">Por número</option>
+            <option value="nombre">Por nombre (A–Z)</option>
+            <option value="atk">ATK más alto</option>
+            <option value="def">DEF más alto</option>
+            <option value="ultimas">Últimas conseguidas</option>
+          </select></label>
+        <button id="armar-deck" class="boton-deck">⚔ Armar deck</button>
+      </div>
+      <p id="nota-lista" class="nota nota-lista" hidden></p>
       <div id="cartas" class="cartas"></div>
+      <div id="barra-deck" class="barra-deck" hidden>
+        <div class="deck-titulo"><b>Armar deck <span id="deck-cuenta"></span></b>
+          <span class="nota">Toca los monstruos que quieres llevar siempre (por ahora solo van monstruos). Sus estrellas no pueden pasar de tu límite; el resto de la deck sale al azar de tu colección en cada duelo. Después copia el comando y pégalo en el chat de Twitch.</span></div>
+        <div id="deck-elegidas" class="deck-elegidas"></div>
+        <div class="deck-acciones">
+          <code id="deck-comando"></code>
+          <button id="deck-copiar" class="principal">Copiar comando</button>
+          <button id="deck-auto" title="Elige tus monstruos más fuertes que entran en tu límite de estrellas">✨ Automática</button>
+          <button id="deck-vaciar">Vaciar</button>
+          <button id="deck-salir">Salir</button>
+        </div>
+        <p id="deck-aviso" class="nota" aria-live="polite"></p>
+      </div>
     </div>
     <div id="parte-logros" hidden>
       <div id="logros-usuario"></div>
@@ -145,6 +181,7 @@
 </div>
 
 <footer><span id="actualizado"></span></footer>
+<script src="lucimiento.js"></script>
 <script src="album.js"></script>
 </body>
 </html>

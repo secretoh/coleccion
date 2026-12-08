@@ -12,6 +12,7 @@ const ICONO = { bronce: '🥉', plata: '🥈', oro: '🥇', platino: '🏆' };
 const NOMBRE_NIVEL = { bronce: 'Bronce', plata: 'Plata', oro: 'Oro', platino: 'Platino' };
 const $ = id => document.getElementById(id);
 let D = null, actual = null, filtro = 'todas', tabla = 'mes';
+let orden = 'numero', busqueda = '', modoDeck = false, elegidas = [], umbralVista = null, BASE = Date.UTC(2026, 0, 1);
 
 // imagen de una carta: las cartas con copias livianas usan .webp (y una miniatura en la lista); las demás, .png
 const img = (c, v, mini) => `cartas/${encodeURIComponent(c.id)}_${v}${c.web ? (mini ? '_mini' : '') + '.webp' : '.png'}`;
@@ -20,14 +21,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const estrella = '<img src="starchip.svg" alt="" class="estrella">';
 const mayuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
 const fecha = iso => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
-const nombreConColor = u => `<span${u.luce?.color ? ` style="color:${u.luce.color}"` : ''}>${esc(u.nombre)}</span>`;
-const tituloDe = u => u.luce?.titulo ? `<span class="titulo-u">${esc(u.luce.titulo)}</span>` : '';
+// lucimiento de la tienda (lucimiento.js): nombre con su color, título en su cinta y foto con su marco
+const nombreConColor = u => Lucimiento.nombre(u.nombre, u.luce);
+const tituloDe = u => u.luce?.titulo ? `<span class="titulo-u">${Lucimiento.titulo(u.luce)}</span>` : '';
 const nLogros = u => D.logros.filter(l => u.logros?.[l.id]).length;
 
 /** Foto con el marco que tenga puesto (tienda de lucimiento). */
 function avatar(u, clase = '') {
-  const m = u.luce?.marco, html = foto(u, clase);
-  return Array.isArray(m) && m.length ? `<span class="marco ${clase}" style="--marco:linear-gradient(135deg,${m.join(',')});--brillo:${m[2] || m[0]}">${html}</span>` : html;
+  const m = Lucimiento.marco(u.luce, true), html = foto(u, clase);
+  return m ? `<span class="marco ${clase} ${m.clase}" style="${m.estilo}">${m.extra}${html}</span>` : html;
 }
 /** Foto de Twitch (la sirve Twitch, en 70×70) o, si no hay, la inicial del nombre. */
 function foto(u, clase = '') {
@@ -50,6 +52,7 @@ async function iniciar() {
     return;
   }
   D.logros ||= []; D.leaderboard ||= { ganadores: [], puntosCarta: {} };
+  if (D.baseFechas) BASE = Date.parse(D.baseFechas);
   for (const u of D.usuarios) { u.logros ||= {}; u.puntos ||= { cartas: 0, logros: 0, total: 0, mes: 0, mesUltimo: '' }; }
   document.title = `Colección de cartas · ${D.juego}`;
   $('titulo').textContent = `Colección de cartas · ${D.juego}`;
@@ -57,6 +60,7 @@ async function iniciar() {
   $('nombres').innerHTML = D.usuarios.map(u => `<option value="${esc(u.nombre)}">`).join('');
   pintarPremio(); pintarGanadores(); pintarTodosLosLogros(); pintarTienda();
   document.querySelector('[data-menu="tienda"]').hidden = !(D.tienda || []).length;
+  document.querySelector('[data-tabla="duelistas"]').hidden = !D.duelos;   // colecciones exportadas antes de los duelos
   const pc = D.leaderboard.puntosCarta || {};
   $('como-puntos').innerHTML = Object.keys(pc).length
     ? `Puntaje del leaderboard: cada carta nueva, o una rareza nueva de una carta que ya tenías, suma ${VERSIONES.map(v => `${NOMBRE[v]} ${pc[v]}`).join(' · ')}. Más los puntos de tus logros. Las copias repetidas no suman.` : '';
@@ -70,7 +74,7 @@ function ruta() {
   tabla = TABLAS[p.get('tabla')] ? p.get('tabla') : 'mes';
   for (const id of ['vista-inicio', 'vista-logros', 'vista-tienda', 'vista-usuario', 'vista-error']) $(id).hidden = true;
   document.querySelectorAll('[data-menu]').forEach(a => a.removeAttribute('aria-current'));
-  if (u) return mostrarUsuario(u, ver === 'logros' ? 'logros' : 'cartas');
+  if (u) return mostrarUsuario(u, ver === 'logros' || ver === 'deck' ? ver : 'cartas');
   actual = null;
   if (ver === 'logros' || ver === 'tienda') { $('vista-' + ver).hidden = false; document.querySelector(`[data-menu="${ver}"]`).setAttribute('aria-current', 'page'); return; }
   $('vista-inicio').hidden = false; document.querySelector('[data-menu="inicio"]').setAttribute('aria-current', 'page');
@@ -100,6 +104,13 @@ const TABLAS = {
     sub: u => { const c = cuentaRarezas(u); return [...ESPECIALES].reverse().filter(v => c[v]).map(v => `<span class="v-${v}">${CORTO[v]} ${c[v]}</span>`).join(' · '); },
     nota: () => 'Puntos de las cartas: cada carta en cada rareza suma una vez, y más cuanto más rara.',
   },
+  duelistas: {
+    valor: u => u.duelista && u.duelista.v + u.duelista.d > 0 ? u.duelista.nivel : 0,
+    texto: u => `Nv ${u.duelista.nivel}`,
+    orden: (a, b) => b.duelista.nivel - a.duelista.nivel || b.duelista.xp - a.duelista.xp || b.duelista.v - a.duelista.v,
+    sub: u => { const d = u.duelista; return `${esc(d.rango)} · ${d.v} V · ${d.d} D${d.racha > 1 ? ` · mejor racha ${d.racha}` : ''}`; },
+    nota: () => `Nivel de duelista: sube con la XP de los duelos (${D.duelos?.recompensa ? `se piden en el stream con la recompensa de puntos «${D.duelos.recompensa}»` : 'en el chat: !duelo @alguien'}). Ganar da más XP, y más todavía contra alguien de nivel más alto.`,
+  },
 };
 function cuentaRarezas(u) {
   const c = Object.fromEntries(VERSIONES.map(v => [v, 0]));
@@ -128,7 +139,7 @@ function pintarRanking() {
   $('ranking').innerHTML = lista.map(u => {
     const pos = puestos ? puestos.get(u.login) : ++n;
     const medalla = puestos && pos && pos <= 3 ? ` medalla-${pos}` : '';
-    const valor = t.barra ? `${u.distintas}/${total}` : `${t.valor(u)}${t.unidad ? ' ' + t.unidad : ''}`;
+    const valor = t.barra ? `${u.distintas}/${total}` : t.texto ? t.texto(u) : `${t.valor(u)}${t.unidad ? ' ' + t.unidad : ''}`;
     const sub = t.barra ? `<span class="mini"><i style="width:${(100 * u.distintas / total).toFixed(1)}%"></i></span>` : t.sub ? `<span class="sub">${t.sub(u)}</span>` : '';
     const etiqueta = u.prueba ? ' <small class="nota">(prueba)</small>' : tabla === 'mes' && u.sinPremio ? ' <small class="etiqueta">streamer · fuera del premio</small>' : '';
     return `<li class="fila${medalla}"><a href="?u=${encodeURIComponent(u.login)}">
@@ -180,14 +191,15 @@ function pintarTodosLosLogros() { $('logros-todos').innerHTML = tarjetasLogros(n
 const TIPO_TIENDA = { titulo: 'título', color: 'color de nombre', marco: 'marco' };
 function pintarTienda() {
   const lista = D.tienda || [], muestra = { nombre: 'TuNombre', login: 'tunombre' };
-  const grupos = [['titulo', 'Títulos', 'Se ven debajo de tu nombre.'], ['color', 'Colores de nombre', 'Tu nombre en ese color.'], ['marco', 'Marcos', 'Un marco para tu foto de Twitch.']];
+  const grupos = [['titulo', 'Títulos', 'Se ven debajo de tu nombre.'], ['color', 'Colores de nombre', 'Tu nombre en ese color; los más caros, en degradado o con movimiento.'], ['marco', 'Marcos', 'Un marco para tu foto de Twitch, cada uno con su adorno.']];
   $('tienda-lista').innerHTML = grupos.filter(([tipo]) => lista.some(o => o.tipo === tipo)).map(([tipo, titulo, nota]) =>
     `<section class="grupo-logros"><h3>${titulo}</h3><p class="nota">${nota}</p><div class="logros tienda">${lista.filter(o => o.tipo === tipo).map(o => {
-      const u = { ...muestra, luce: { [tipo]: o.valor } };
+      const u = { ...muestra, luce: o.luce || { [tipo]: o.valor } };
       const vista = tipo === 'marco' ? avatar(u, 'grande') : `<span class="muestra"><b>${nombreConColor(u)}</b>${tituloDe(u)}</span>`;
       const precio = o.logro ? `Exclusivo: se gana con el logro «${esc(o.logroNombre)}»`
+        : o.rango ? `Exclusivo: se gana y se pone solo al llegar al rango «${esc(o.rango)}» (nivel ${o.desde} de duelista)`
         : o.premio ? `Premio del leaderboard: para ${o.premio === 'campeon' ? 'el 1.º' : 'el 2.º y el 3.º'} de cada mes (con el nombre de ese mes)` : `${o.precio} ${estrella}`;
-      return `<div class="objeto${o.logro || o.premio ? ' exclusivo' : ''}"><div class="vista">${vista}</div>
+      return `<div class="objeto${o.logro || o.premio || o.rango ? ' exclusivo' : ''}"><div class="vista">${vista}</div>
         <div><b>${esc(o.nombre)}</b><p>${precio}</p><code>!usar ${esc(o.codigo)}</code></div></div>`;
     }).join('')}</div></section>`).join('');
 }
@@ -200,14 +212,17 @@ function buscarUsuario(q) {
 }
 
 function mostrarUsuario(q, ver) {
+  const antes = actual?.login;
   actual = buscarUsuario(q);
   if (!actual) { $('vista-error').hidden = false; return; }
+  if (actual.login !== antes) { elegidas = [...(actual.deck || [])]; umbralVista = null; if (filtro === 'nuevas') filtro = 'todas'; }
+  modoDeck = ver === 'deck'; if (modoDeck) ver = 'cartas';
   $('vista-usuario').hidden = false;
   $('quien').value = actual.nombre;
   const total = D.cartas.length, pct = Math.round(100 * actual.distintas / total);
   $('avatar-caja').innerHTML = avatar(actual, 'grande');
   $('nombre').innerHTML = nombreConColor(actual);
-  $('titulo-usuario').hidden = !actual.luce?.titulo; $('titulo-usuario').textContent = actual.luce?.titulo || '';
+  $('titulo-usuario').hidden = !actual.luce?.titulo; $('titulo-usuario').innerHTML = Lucimiento.titulo(actual.luce);
   const puesto = puestosDelMes().get(actual.login);
   $('detalle').textContent = [`${actual.sobres} ${actual.sobres === 1 ? 'sobre abierto' : 'sobres abiertos'}`,
     puesto ? `#${puesto} en ${D.leaderboard.nombreMes || 'el mes'}` : ''].filter(Boolean).join(' · ');
@@ -220,6 +235,16 @@ function mostrarUsuario(q, ver) {
     [`${actual.puntos.mes}`, 'Puntos del mes'],
     [`${actual.puntos.total}`, 'Puntos totales'],
   ].map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
+  const du = actual.duelista;                                    // nivel de duelista
+  $('duelista').hidden = !du;
+  if (du) {
+    const jugados = du.v + du.d;
+    $('duelista-nivel').textContent = `Nv ${du.nivel}`;
+    $('duelista-rango').textContent = du.rango;
+    $('duelista-record').textContent = jugados ? `${du.v} V · ${du.d} D${du.racha > 1 ? ` · mejor racha: ${du.racha}` : ''}` : 'Todavía sin duelos';
+    $('barra-xp').style.width = (du.xpSig ? Math.round(100 * du.xp / du.xpSig) : 100) + '%';
+    $('duelista-xp').textContent = `${du.xpSig ? `XP ${du.xp}/${du.xpSig} para el Nv ${du.nivel + 1}` : '¡Nivel máximo!'} · Límite de estrellas de tus cartas: ${du.limite}⭐`;
+  }
   const cuenta = cuentaRarezas(actual);
   $('versiones').innerHTML = VERSIONES.map(v => `<li><b class="v-${v}">${cuenta[v]}</b><span>${NOMBRE[v]}</span></li>`).join('');
   document.querySelectorAll('[data-ver]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ver === ver)));
@@ -228,25 +253,170 @@ function mostrarUsuario(q, ver) {
   else pintarCartas();
 }
 
+// ---- «Nuevas»: lo que consiguió desde la última vez que se abrió esa pestaña en este navegador
+const guardado = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const fechaDe = id => actual.fechas?.[id];                       // segundos desde D.baseFechas
+const segundosAhora = () => (Date.now() - BASE) / 1000;
+function umbralNuevas() {                                       // la primera vez: lo de los últimos 7 días
+  const v = guardado.get('nuevas-visto:' + actual.login);
+  return v != null && Number.isFinite(Number(v)) ? Number(v) : segundosAhora() - 7 * 24 * 3600;
+}
+function esNueva(id) {
+  const f = fechaDe(id); if (f == null || !actual.cartas[id]) return false;
+  return f > (umbralVista ?? umbralNuevas());
+}
+function marcarNuevasVistas() {                                 // al abrir la pestaña: se ven marcadas mientras estés en ella
+  umbralVista = umbralNuevas();
+  const ultima = Math.max(umbralVista, ...Object.values(actual.fechas || {}));
+  guardado.set('nuevas-visto:' + actual.login, String(ultima));
+}
+
+// ---- lupa (nombre de las que tienes, o número de cualquiera) y orden
+const normal = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function coincide(c, q) {
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return Number(c.numero) === Number(q);
+  if (!actual.cartas[c.id]) return false;                       // de las que no tiene no se revela el nombre
+  const n = normal(c.nombre); if (n.includes(q)) return true;
+  const ws = n.split(' ');
+  return q.split(' ').every(p => ws.some(w => w.startsWith(p)));
+}
+const ORDENES = {
+  numero: (a, b) => a.numero - b.numero,
+  nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
+  atk: (a, b) => (b.atk ?? -1) - (a.atk ?? -1),
+  def: (a, b) => (b.def ?? -1) - (a.def ?? -1),
+  ultimas: (a, b) => (fechaDe(b.id) ?? -1e12) - (fechaDe(a.id) ?? -1e12),
+};
+function ordenar(lista) {
+  const f = ORDENES[orden] || ORDENES.numero;
+  return lista.sort((a, b) => {
+    const ta = !!actual.cartas[a.id], tb = !!actual.cartas[b.id];
+    if (orden !== 'numero' && ta !== tb) return ta ? -1 : 1;     // las que no tiene van al final, por número (no se revela nada de ellas)
+    if (orden !== 'numero' && !ta) return a.numero - b.numero;
+    return f(a, b) || a.numero - b.numero;
+  });
+}
+
+const esMonstruo = c => !c.tipo || c.tipo === 'Monstruo';
+const cartaPorId = id => D.cartas.find(x => x.id === id);
+const estrellasDe = ids => ids.reduce((a, id) => a + (Number(cartaPorId(id)?.nivel) || 0), 0);
+/** Cuántas cartas se eligen (n), su límite de estrellas, de cuántas es la deck del duelo y cuántos monstruos tiene. */
+function limitesDeck() {
+  const du = actual.duelista, total = D.duelos?.cartasDeck || 10;
+  return { lim: du?.limite ?? 999, n: D.duelos?.cartasElegidas || 5, total, min: Math.min(D.duelos?.minimoMonstruos ?? 5, total),
+    mons: D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)).length };
+}
+/** Aviso de cuántos monstruos tiene: mínimo para duelear y recomendado (sin lugares vacíos). '' si está todo bien. */
+function avisoMonstruos() {
+  const { total, min, mons } = limitesDeck();
+  if (mons < min) return `Para duelear necesitas al menos ${min} monstruos y tienes ${mons} (se recomiendan ${total}). Consigue más abriendo sobres.`;
+  if (mons < total) return `Tienes ${mons} monstruos: ya puedes duelear, pero te ${total - mons === 1 ? 'quedará 1 lugar vacío' : `quedarán ${total - mons} lugares vacíos`} en la deck (pierden siempre). Se recomiendan ${total}.`;
+  return '';
+}
+/** Tus monstruos más fuertes (más ATK sumado) que entran en el límite, como mucho n (lo mismo que hace !deck auto). */
+function deckAutomatica(monstruos, limite, n) {
+  const W = Math.max(0, Math.floor(limite)) + 1, NEG = -Infinity;
+  const items = monstruos.map(c => ({ c, k: Math.max(0, Math.floor(Number(c.nivel) || 0)), v: (Number(c.atk) || 0) * 10 + (Number(c.def) || 0) / 1000 }));
+  n = Math.min(n, items.length); if (!n) return [];
+  let dp = Array.from({ length: n + 1 }, (_, k) => new Float64Array(W).fill(k ? NEG : 0)); const toma = [];
+  for (const { k: ki, v } of items) {
+    const t = new Uint8Array((n + 1) * W), nuevo = dp.map(f => f.slice());
+    for (let k = 1; k <= n; k++) for (let s = ki; s < W; s++) { const p = dp[k - 1][s - ki]; if (p > NEG && p + v > nuevo[k][s]) { nuevo[k][s] = p + v; t[k * W + s] = 1; } }
+    toma.push(t); dp = nuevo;
+  }
+  let mk = 0, ms = 0; for (let k = 1; k <= n; k++) for (let s = 0; s < W; s++) if (dp[k][s] > dp[mk][ms]) { mk = k; ms = s; }
+  const r = []; for (let i = items.length - 1, k = mk, s = ms; i >= 0 && k > 0; i--) if (toma[i][k * W + s]) { r.push(items[i].c); s -= items[i].k; k--; }
+  return r.sort((a, b) => (b.atk || 0) - (a.atk || 0)).map(c => c.id);
+}
+
 function pintarCartas() {
-  const lista = D.cartas.filter(c => {
+  const enDeck = new Set(actual.deck || []);
+  const { lim, n, total, mons } = limitesDeck(), usadas = estrellasDe(elegidas);
+  let lista = D.cartas.filter(c => {
     const vs = actual.cartas[c.id];
+    if (modoDeck) return !!vs && esMonstruo(c);                  // armando deck: solo tus monstruos
     if (filtro === 'tengo') return !!vs;
     if (filtro === 'faltan') return !vs;
     if (filtro === 'brillantes') return vs && ESPECIALES.some(v => vs[v]);
+    if (filtro === 'nuevas') return esNueva(c.id);
+    if (filtro === 'deck') return enDeck.has(c.id);
     return true;
-  });
+  }).filter(c => coincide(c, busqueda));
+  lista = ordenar(lista);
+  const nuevas = D.cartas.filter(c => esNueva(c.id)).length;
+  $('cuenta-nuevas').hidden = !nuevas; $('cuenta-nuevas').textContent = nuevas;
+  document.querySelector('.botones').hidden = modoDeck; $('armar-deck').hidden = modoDeck; $('barra-deck').hidden = !modoDeck;
+  $('parte-cartas').classList.toggle('modo-deck', modoDeck);
+  const azar = Math.max(0, Math.min(total, mons) - enDeck.size);
+  const nivel = actual.duelista ? ` (tu límite en el Nv ${actual.duelista.nivel})` : '';
+  const nota = modoDeck ? [`Elige hasta ${n} monstruos que sumen como mucho ${lim}⭐${nivel}. En cada duelo se suman ${total - n} cartas al azar de tu colección. Las que ya no entran se ven apagadas.`, avisoMonstruos()]
+    : filtro === 'deck' ? [!enDeck.size ? `Todavía no elegiste tus ${n} cartas: en los duelos salen ${total} cartas al azar de tu colección. Toca «⚔ Armar deck» o escribe !deck en el chat.`
+        : `Tus ${enDeck.size} cartas elegidas (${estrellasDe([...enDeck])}/${lim}⭐).${azar ? ` En cada duelo ${azar === 1 ? "se suma 1 carta" : `se suman ${azar} cartas`} al azar de tu colección.` : ''} Si las cambiaste hace poco, pueden tardar unos minutos en verse aquí.`, avisoMonstruos()]
+    : filtro === 'nuevas' ? ['Las cartas (o rarezas) que conseguiste desde la última vez que abriste esta pestaña en este navegador.'] : [];
+  $('nota-lista').hidden = !nota.length; $('nota-lista').textContent = nota.filter(Boolean).join(' ');
   $('cartas').innerHTML = lista.map(c => {
     const vs = actual.cartas[c.id], m = mejor(vs);
     const cant = vs ? Object.values(vs).reduce((a, b) => a + b, 0) : 0;
-    return `<button class="carta${vs ? '' : ' falta'}" data-id="${esc(c.id)}" aria-label="${esc(vs ? c.nombre : 'Carta ' + num(c) + ' (no la tienes)')}">
+    const pos = modoDeck ? elegidas.indexOf(c.id) : -1;
+    const noEntra = modoDeck && pos < 0 && (elegidas.length >= n || usadas + (Number(c.nivel) || 0) > lim);
+    const marcas = modoDeck ? (pos >= 0 ? `<span class="pos-deck">${pos + 1}</span>` : '') + `<span class="estrellas-carta">${Number(c.nivel) || 0}⭐</span>`
+      : (cant > 1 ? `<span class="cant">×${cant}</span>` : '') + (enDeck.has(c.id) ? '<span class="en-deck" title="Elegida para tus duelos">⚔ deck</span>' : '');
+    return `<button class="carta${vs ? '' : ' falta'}${pos >= 0 ? ' elegida' : ''}${noEntra ? ' no-entra' : ''}" data-id="${esc(c.id)}"${modoDeck ? ` aria-pressed="${pos >= 0}"` : ''} aria-label="${esc(vs ? c.nombre + (modoDeck ? ` (${Number(c.nivel) || 0} estrellas${noEntra ? ', no entra' : ''})` : '') : 'Carta ' + num(c) + ' (no la tienes)')}">
       ${vs ? `<img loading="lazy" src="${img(c, m, true)}" alt="" onerror="this.onerror=null;this.src='${img(c, 'color', true)}'">`
         : '<span class="incognita" aria-hidden="true">?</span>'}
-      <span class="num">#${num(c)}</span>${cant > 1 ? `<span class="cant">×${cant}</span>` : ''}
+      <span class="num">#${num(c)}</span>${marcas}
+      ${vs && esNueva(c.id) && !modoDeck ? '<span class="nuevo">NEW</span>' : ''}
       <span class="pie">${vs ? esc(c.nombre) : '???'}</span>
       <span class="chips">${vs ? VERSIONES.filter(v => vs[v]).map(v => `<i class="chip ${v}" title="${NOMBRE[v]}: ${vs[v]}"></i>`).join('') : ''}</span>
     </button>`;
-  }).join('') || '<p class="nota">No hay cartas en esta lista.</p>';
+  }).join('') || `<p class="nota">${busqueda ? 'Ninguna carta coincide con la búsqueda.' : filtro === 'nuevas' && !modoDeck ? 'No hay cartas nuevas desde la última vez que abriste esta pestaña.' : modoDeck ? 'Todavía no tienes monstruos.' : filtro === 'deck' ? 'Todavía no hay cartas elegidas.' : 'No hay cartas en esta lista.'}</p>`;
+  if (modoDeck) pintarBarraDeck();
+}
+
+// ---- armar deck con clics: el comando que se copia usa los números de las cartas
+function pintarBarraDeck() {
+  const { lim, n, mons } = limitesDeck(), usadas = estrellasDe(elegidas);
+  $('deck-cuenta').textContent = `(${elegidas.length}/${n} · ${usadas}/${lim}⭐)`;
+  $('deck-elegidas').innerHTML = elegidas.map(id => { const c = cartaPorId(id); return c ? `<button data-quitar="${esc(id)}" title="Quitar">${esc(c.nombre)} ${Number(c.nivel) || 0}⭐ ✕</button>` : ''; }).join('')
+    || '<span class="nota">Todavía no elegiste ninguna carta.</span>';
+  const cmd = comandoDeck();
+  $('deck-comando').textContent = cmd || '!deck …';
+  $('deck-copiar').disabled = !cmd;
+  $('deck-auto').disabled = !mons;
+}
+/** «Automática»: tus monstruos más fuertes que entran en tu límite. */
+function deckAuto() {
+  const { lim, n } = limitesDeck();
+  return deckAutomatica(D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)), lim, n);
+}
+function comandoDeck() {
+  const nums = elegidas.map(id => D.cartas.find(x => x.id === id)?.numero).filter(Boolean);
+  return nums.length ? '!deck ' + nums.join(' ') : '';
+}
+function elegir(id) {
+  const i = elegidas.indexOf(id);
+  const { lim, n } = limitesDeck(), c = cartaPorId(id), k = Number(c?.nivel) || 0, usadas = estrellasDe(elegidas);
+  if (i >= 0) elegidas.splice(i, 1);
+  else if (elegidas.length >= n) { $('deck-aviso').textContent = `Ya elegiste ${n} cartas: quita una primero.`; return; }
+  else if (usadas + k > lim) {
+    $('deck-aviso').textContent = `${c.nombre} (${k}⭐) no entra: te ${lim - usadas === 1 ? 'queda 1 estrella' : `quedan ${lim - usadas} estrellas`} de tu límite de ${lim}⭐. Quita otra carta, o sube de nivel en los duelos para elegir cartas más grandes.`;
+    return;
+  }
+  else elegidas.push(id);
+  $('deck-aviso').textContent = '';
+  pintarCartas();
+}
+async function copiarComando() {
+  const cmd = comandoDeck(); if (!cmd) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(cmd); ok = true; } catch {}
+  if (!ok) {                                                     // navegadores viejos: se selecciona el texto para copiarlo a mano
+    const r = document.createRange(); r.selectNodeContents($('deck-comando'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { ok = document.execCommand('copy'); } catch {}
+  }
+  $('deck-aviso').textContent = ok ? '¡Copiado! Pégalo en el chat de Twitch para guardar tu deck.' : 'Selecciona el comando y cópialo (Ctrl+C).';
 }
 
 // número que ve el viewer: el lugar de la carta en el orden (lo eliges en «Mis cartas»)
@@ -262,8 +432,11 @@ function abrirCarta(id) {
     $('m-versiones').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
   };
   $('m-nombre').textContent = c.nombre;
-  $('m-tipo').textContent = c.tipo === 'Monstruo'
-    ? `${c.clase} / ${c.atributo} · Nivel ${c.nivel} · ATK ${c.atk} · DEF ${c.def}` : c.tipo ? `Carta de ${c.tipo}` : '';
+  // las cartas que subes desde el panel pueden no tener clase u otro dato: se muestra solo lo que hay
+  const atributo = c.atributo ? `${c.icono ? `<img class="icono-atributo" src="atributos/${esc(c.icono)}.svg" alt="">` : ''}${esc(c.atributo)}` : '';
+  $('m-tipo').innerHTML = (!c.tipo || c.tipo === 'Monstruo'
+    ? [[c.clase && esc(c.clase), atributo].filter(Boolean).join(' / '), c.nivel != null && `Nivel ${esc(c.nivel)}`, c.atk != null && `ATK ${esc(c.atk)}`, c.def != null && `DEF ${esc(c.def)}`]
+    : [`Carta de ${esc(c.tipo)}`]).filter(Boolean).join(' · ');
   $('m-desc').textContent = c.descripcion || '';
   $('m-versiones').innerHTML = VERSIONES.map(x => `<button data-v="${x}" ${vs[x] ? '' : 'disabled'}>${NOMBRE[x]}${vs[x] ? ' ×' + vs[x] : ''}</button>`).join('');
   $('m-versiones').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { v = b.dataset.v; pinta(); } };
@@ -283,11 +456,21 @@ document.querySelectorAll('[data-tabla]').forEach(b => b.addEventListener('click
 document.querySelectorAll('[data-ver]').forEach(b => b.addEventListener('click', () => ir({ u: actual.login, ver: b.dataset.ver === 'logros' ? 'logros' : '' })));
 document.querySelector('.botones').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  filtro = b.dataset.filtro;
+  const antes = filtro; filtro = b.dataset.filtro;
+  if (filtro === 'nuevas' && antes !== 'nuevas') { marcarNuevasVistas(); orden = 'ultimas'; $('orden').value = orden; }
+  if (filtro !== 'nuevas') umbralVista = null;                  // al salir de «Nuevas», ya no se marcan
   document.querySelectorAll('.botones button').forEach(x => x.classList.toggle('activo', x === b));
   pintarCartas();
 });
-$('cartas').addEventListener('click', e => { const b = e.target.closest('.carta'); if (b) abrirCarta(b.dataset.id); });
+$('buscar-carta').addEventListener('input', e => { busqueda = normal(e.target.value).replace(/^#\s*/, ''); pintarCartas(); });
+$('orden').addEventListener('change', e => { orden = e.target.value; pintarCartas(); });
+$('armar-deck').addEventListener('click', () => ir({ u: actual.login, ver: 'deck' }));
+$('deck-salir').addEventListener('click', () => ir({ u: actual.login }));
+$('deck-vaciar').addEventListener('click', () => { elegidas = []; $('deck-aviso').textContent = ''; pintarCartas(); });
+$('deck-auto').addEventListener('click', () => { elegidas = deckAuto(); $('deck-aviso').textContent = elegidas.length ? '' : 'No encontré una deck que entre en tu límite.'; pintarCartas(); });
+$('deck-copiar').addEventListener('click', copiarComando);
+$('deck-elegidas').addEventListener('click', e => { const b = e.target.closest('[data-quitar]'); if (b) elegir(b.dataset.quitar); });
+$('cartas').addEventListener('click', e => { const b = e.target.closest('.carta'); if (!b) return; if (modoDeck) elegir(b.dataset.id); else abrirCarta(b.dataset.id); });
 $('modal').addEventListener('click', e => { if (e.target === $('modal') || e.target.closest('.cerrar')) cerrarModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModal(); });
 window.addEventListener('popstate', ruta);

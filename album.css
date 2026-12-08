@@ -36,7 +36,7 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .inicio { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; }
 @media (max-width: 800px) { .inicio { grid-template-columns: 1fr; } }
 .ranking a {
-  display: grid; grid-template-columns: 32px 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 32px 60px minmax(0, 1fr) auto; gap: 12px; align-items: center;   /* 60: lugar para las alas del marco de oro */
   padding: 8px 10px; border-radius: 8px; color: var(--texto); text-decoration: none;
 }
 .ranking { list-style: none; margin: 0; padding: 0; }
@@ -47,7 +47,7 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .ranking .mini i { display: block; height: 100%; background: linear-gradient(90deg, var(--acento), var(--oro)); }
 .v-monochrome { color: #b8b8b8; } .v-holo { color: var(--holo); } .v-oro { color: var(--v-oro); } .v-galaxia { color: var(--galaxia); }
 .v-diamante { background: linear-gradient(90deg, #ff7a7a, #ffe07a, #7affa0, #7ad8ff, #c77aff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.perfil { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 1.2fr) auto; gap: 24px; align-items: center; }
+.perfil { display: grid; grid-template-columns: minmax(0, auto) minmax(200px, 1fr) minmax(0, auto); gap: 24px; align-items: center; }   /* el nombre (con su marco) y el nivel toman lo que necesitan; la barra, el resto */
 @media (max-width: 900px) { .perfil { grid-template-columns: 1fr; } }
 #nombre { font-size: 26px; margin: 0; }
 .barra { height: 14px; border-radius: 7px; background: #00000055; border: 1px solid var(--borde); overflow: hidden; }
@@ -61,6 +61,52 @@ code { background: #00000055; padding: 1px 6px; border-radius: 4px; color: var(-
 .botones { display: flex; gap: 6px; flex-wrap: wrap; }
 .botones button.activo { background: var(--acento); border-color: var(--acento); color: #1a0629; }
 .volver { color: var(--suave); }
+/* lupa, orden y armado de deck */
+.herramientas { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+.lupa { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; max-width: 420px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--borde); background: var(--fondo2); }
+.lupa:focus-within { outline: 3px solid var(--oro); outline-offset: 2px; }
+.lupa input { flex: 1; min-width: 0; padding: 10px 0; border: 0; background: none; color: var(--texto); font-size: 16px; outline: none; }
+.orden { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 14px; }
+.orden select { padding: 9px 10px; border-radius: 8px; border: 2px solid var(--borde); background: var(--fondo2); color: var(--texto); font: inherit; }
+.boton-deck, .barra-deck button { padding: 10px 16px; border-radius: 8px; border: 2px solid var(--borde); background: var(--tarjeta); color: var(--texto); font-weight: 600; }
+.boton-deck { margin-left: auto; border-color: var(--oro); color: var(--oro); }
+.barra-deck button.principal { background: var(--oro); border-color: var(--oro); color: #2a0a3d; }
+.barra-deck button:disabled { opacity: .5; cursor: default; }
+.burbuja { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: #ff4d7d; color: #fff; font-size: 12px; line-height: 20px; }
+.nota-lista { margin: -4px 0 12px; }
+.carta .nuevo { position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 1px 8px; border-radius: 4px;
+  background: #ff4d7d; color: #fff; box-shadow: 0 0 10px #ff4d7daa; }
+.carta .en-deck { position: absolute; top: 30px; left: 6px; font-size: 11px; background: #000a; color: var(--oro); padding: 1px 5px; border-radius: 4px; }
+.carta.elegida img { outline: 4px solid var(--oro); outline-offset: -2px; box-shadow: 0 0 18px #ffd75a88; }
+.carta .pos-deck { position: absolute; top: 6px; right: 6px; min-width: 24px; font-size: 13px; font-weight: 800; background: var(--oro); color: #2a0a3d; padding: 0 7px; border-radius: 12px; }
+.carta .estrellas-carta { position: absolute; top: 30px; left: 6px; font-size: 12px; font-weight: 700; background: #000a; color: var(--oro); padding: 1px 5px; border-radius: 4px; }
+.modo-deck .carta:not(.elegida) img { opacity: .75; }
+.modo-deck .carta:not(.elegida):hover img { opacity: 1; }
+.modo-deck .carta.no-entra img, .modo-deck .carta.no-entra:hover img { opacity: .28; filter: grayscale(.85); }
+.modo-deck .carta.no-entra { cursor: not-allowed; }
+.duelista { margin-top: 14px; display: grid; gap: 6px; }
+.duelista-cab { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.duelista-cab b { font-size: 18px; }
+.nivel-insignia { background: var(--oro); color: #2a0a3d; font-weight: 800; padding: 1px 10px; border-radius: 12px; }
+.barra-xp { height: 8px; }
+.barra-xp div { background: linear-gradient(90deg, #6ad1ff, #b28dff); }
+.duelista p { margin: 0; }
+.barra-deck { position: sticky; bottom: 0; z-index: 4; margin-top: 18px; padding: 14px 18px; border-radius: 14px 14px 0 0; border: 2px solid var(--oro); border-bottom: 0;
+  background: #241038f2; backdrop-filter: blur(6px); display: grid; gap: 10px; }
+.deck-titulo { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.deck-elegidas { display: flex; gap: 6px; flex-wrap: wrap; min-height: 30px; }
+.deck-elegidas button { padding: 3px 10px; font-weight: 500; font-size: 14px; }
+.deck-acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.deck-acciones code { flex: 1 1 240px; padding: 9px 12px; font-size: 15px; user-select: all; overflow-wrap: anywhere; }
+@media (max-width: 600px) {          /* en el celular la barra ocupa poco: las elegidas en una fila que se desliza */
+  .barra-deck { padding: 10px 12px; gap: 8px; }
+  .deck-titulo .nota { display: none; }
+  .deck-elegidas { flex-wrap: nowrap; overflow-x: auto; min-height: 0; padding-bottom: 2px; }
+  .deck-elegidas button { flex: none; }
+  .deck-acciones code { flex-basis: 100%; font-size: 14px; padding: 6px 10px; }
+  .deck-acciones button { flex: 1; padding: 8px 6px; }
+  .boton-deck { margin-left: 0; }
+}
 .cartas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
 .carta {
   position: relative; display: block; padding: 0; border: 0; background: none; color: inherit; text-align: center;
@@ -127,7 +173,9 @@ footer { text-align: center; color: var(--suave); font-size: 13px; padding: 0 0 
 .mes-ganadores h3 { margin: 0 0 6px; font-size: 16px; color: var(--suave); }
 .ranking.compacto a { padding: 5px 8px; }
 .ranking.compacto .avatar { width: 32px; height: 32px; font-size: 15px; }
-.ranking.compacto a { grid-template-columns: 24px 32px minmax(0, 1fr) auto; }
+.ranking.compacto a { grid-template-columns: 24px 48px minmax(0, 1fr) auto; }
+.ranking a > :nth-child(2) { justify-self: center; }   /* la foto, centrada en su columna */
+.ranking .lu-m { margin-inline: 0; }                    /* los adornos de los lados usan el espacio de la columna */
 /* logros */
 .grupo-logros { margin-top: 22px; }
 .grupo-logros h3 { margin: 0 0 10px; font-size: 18px; }
@@ -147,23 +195,33 @@ footer { text-align: center; color: var(--suave); font-size: 13px; padding: 0 0 
 .resumen-logros { margin-top: 16px; }
 /* perfil */
 .quien { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.quien > div { min-width: 0; }              /* el nombre y el título se ajustan a su columna (las alas ocupan lugar) */
+#nombre { overflow-wrap: anywhere; }
 .cifras b { color: var(--oro); }
 .rarezas-cuenta { margin-top: 14px; }
 .tarjeta p a, .logro a { color: var(--acento); }
 .avatar-caja { display: inline-flex; flex: none; }
 
 /* ---------- tienda de lucimiento ---------- */
-.marco { display: inline-flex; padding: 3px; border-radius: 50%; background: var(--marco); box-shadow: 0 0 8px var(--brillo); flex: none; }
+.marco { --lado: 40px; display: inline-flex; padding: 3px; border-radius: 50%; background: var(--marco); box-shadow: 0 0 8px var(--brillo); flex: none; }
+.marco.grande { --lado: 76px; padding: 5px; }
+.ranking.compacto .marco { --lado: 32px; }
 .marco > .avatar { width: 34px; height: 34px; border: 0; }
 .marco.grande > .avatar { width: 66px; height: 66px; }
 .ranking.compacto .marco > .avatar { width: 26px; height: 26px; }
-.titulo-u { display: block; font-size: 12px; font-weight: 600; color: var(--oro); letter-spacing: .3px; }
-#titulo-usuario { font-size: 14px; margin: 0; }
+.titulo-u { display: block; font-size: 11.5px; margin-top: 2px; max-width: 100%; }
+#titulo-usuario { font-size: 13px; margin: 2px 0 0; }
 .objeto { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--tarjeta); border: 2px solid var(--borde); }
 .objeto.exclusivo { border-color: #7fd6ec; background: linear-gradient(135deg, #7fd6ec14, var(--tarjeta)); }
 .objeto .vista { min-width: 96px; display: flex; justify-content: center; }
+.tienda .objeto { flex-direction: column; align-items: stretch; gap: 8px; }   /* en la tienda, la muestra arriba (las cintas y las alas necesitan ancho) y los datos abajo */
+.tienda .objeto .vista { min-height: 64px; align-items: center; padding: 2px 0 8px; border-bottom: 1px solid var(--borde); }
+.tienda .muestra b { font-size: 19px; }
 .objeto p { margin: 2px 0 6px; font-size: 14px; color: var(--suave); }
 .muestra { display: block; text-align: center; }
 .fila .marco ~ .quien-fila, .fila .avatar ~ .quien-fila { min-width: 0; }
 .objeto code { white-space: nowrap; font-size: 13px; }
 .objeto > div:last-child { min-width: 0; }
+
+/* ícono del atributo (album/atributos/*.svg) junto a su nombre */
+.icono-atributo, .modal-caja img.icono-atributo { width: 1.35em; height: 1.35em; vertical-align: -0.35em; margin-right: 3px; border-radius: 0; image-rendering: auto; }
