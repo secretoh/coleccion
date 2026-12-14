@@ -314,10 +314,14 @@ function avisoMonstruos() {
   if (mons < total) return `Tienes ${mons} monstruos: ya puedes duelear, pero te ${total - mons === 1 ? 'quedará 1 lugar vacío' : `quedarán ${total - mons} lugares vacíos`} en la deck (pierden siempre). Se recomiendan ${total}.`;
   return '';
 }
-/** Tus monstruos más fuertes (más ATK sumado) que entran en el límite, como mucho n (lo mismo que hace !deck auto). */
+/** ATK que suma en los duelos la mejor rareza que tiene de una carta (0 si no suma). */
+const bonoRareza = id => D.duelos?.bonos?.[mejor(actual?.cartas[id])] || 0;
+const textoBonos = () => ESPECIALES.filter(v => D.duelos?.bonos?.[v]).map(v => `${NOMBRE[v]} +${D.duelos.bonos[v]}`).join(', ');
+/** Tus monstruos más fuertes (más ATK sumado, con el bono de su rareza) que entran en el límite, como mucho n (lo mismo que hace !deck auto). */
 function deckAutomatica(monstruos, limite, n) {
+  const atk = c => (Number(c.atk) || 0) + bonoRareza(c.id);
   const W = Math.max(0, Math.floor(limite)) + 1, NEG = -Infinity;
-  const items = monstruos.map(c => ({ c, k: Math.max(0, Math.floor(Number(c.nivel) || 0)), v: (Number(c.atk) || 0) * 10 + (Number(c.def) || 0) / 1000 }));
+  const items = monstruos.map(c => ({ c, k: Math.max(0, Math.floor(Number(c.nivel) || 0)), v: atk(c) * 10 + (Number(c.def) || 0) / 1000 }));
   n = Math.min(n, items.length); if (!n) return [];
   let dp = Array.from({ length: n + 1 }, (_, k) => new Float64Array(W).fill(k ? NEG : 0)); const toma = [];
   for (const { k: ki, v } of items) {
@@ -327,7 +331,7 @@ function deckAutomatica(monstruos, limite, n) {
   }
   let mk = 0, ms = 0; for (let k = 1; k <= n; k++) for (let s = 0; s < W; s++) if (dp[k][s] > dp[mk][ms]) { mk = k; ms = s; }
   const r = []; for (let i = items.length - 1, k = mk, s = ms; i >= 0 && k > 0; i--) if (toma[i][k * W + s]) { r.push(items[i].c); s -= items[i].k; k--; }
-  return r.sort((a, b) => (b.atk || 0) - (a.atk || 0)).map(c => c.id);
+  return r.sort((a, b) => atk(b) - atk(a)).map(c => c.id);
 }
 
 function pintarCartas() {
@@ -377,6 +381,7 @@ function pintarCartas() {
 // ---- armar deck con clics: el comando que se copia usa los números de las cartas
 function pintarBarraDeck() {
   const { lim, n, mons } = limitesDeck(), usadas = estrellasDe(elegidas);
+  $('deck-bonos').textContent = textoBonos() ? ` La rareza suma ATK: ${textoBonos()}.` : '';
   $('deck-cuenta').textContent = `(${elegidas.length}/${n} · ${usadas}/${lim}⭐)`;
   $('deck-elegidas').innerHTML = elegidas.map(id => { const c = cartaPorId(id); return c ? `<button data-quitar="${esc(id)}" title="Quitar">${esc(c.nombre)} ${Number(c.nivel) || 0}⭐ ✕</button>` : ''; }).join('')
     || '<span class="nota">Todavía no elegiste ninguna carta.</span>';
@@ -435,7 +440,7 @@ function abrirCarta(id) {
   // las cartas que subes desde el panel pueden no tener clase u otro dato: se muestra solo lo que hay
   const atributo = c.atributo ? `${c.icono ? `<img class="icono-atributo" src="atributos/${esc(c.icono)}.svg" alt="">` : ''}${esc(c.atributo)}` : '';
   $('m-tipo').innerHTML = (!c.tipo || c.tipo === 'Monstruo'
-    ? [[c.clase && esc(c.clase), atributo].filter(Boolean).join(' / '), c.nivel != null && `Nivel ${esc(c.nivel)}`, c.atk != null && `ATK ${esc(c.atk)}`, c.def != null && `DEF ${esc(c.def)}`]
+    ? [[c.clase && esc(c.clase), atributo].filter(Boolean).join(' / '), c.nivel != null && `Nivel ${esc(c.nivel)}`, c.atk != null && `ATK ${esc(c.atk)}${bonoRareza(id) ? ` (+${bonoRareza(id)} en duelos por ${NOMBRE[mejor(vs)]})` : ''}`, c.def != null && `DEF ${esc(c.def)}`]
     : [`Carta de ${esc(c.tipo)}`]).filter(Boolean).join(' · ');
   $('m-desc').textContent = c.descripcion || '';
   $('m-versiones').innerHTML = VERSIONES.map(x => `<button data-v="${x}" ${vs[x] ? '' : 'disabled'}>${NOMBRE[x]}${vs[x] ? ' ×' + vs[x] : ''}</button>`).join('');
