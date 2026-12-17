@@ -91,7 +91,7 @@ const TABLAS = {
   mes: {
     valor: u => u.puntos.mes, unidad: 'pts',
     orden: (a, b) => b.puntos.mes - a.puntos.mes || (a.puntos.mesUltimo || '').localeCompare(b.puntos.mesUltimo || ''),
-    nota: () => `Puntos de ${D.leaderboard.nombreMes || 'este mes'}: cartas nuevas y logros conseguidos este mes. En un empate gana quien llegó primero.`,
+    nota: () => `Puntos de ${D.leaderboard.nombreMes || 'este mes'}: cartas nuevas y logros conseguidos este mes${D.leaderboard.desde ? ` (desde el comienzo de la temporada, el ${new Date(D.leaderboard.desde).toLocaleDateString('es', { day: 'numeric', month: 'long' })})` : ''}. En un empate gana quien llegó primero.`,
   },
   historico: { valor: u => u.puntos.total, unidad: 'pts', nota: () => 'Lo mismo que el mes, pero desde siempre: cartas nuevas más logros.' },
   logros: {
@@ -197,9 +197,10 @@ function pintarTienda() {
       const u = { ...muestra, luce: o.luce || { [tipo]: o.valor } };
       const vista = tipo === 'marco' ? avatar(u, 'grande') : `<span class="muestra"><b>${nombreConColor(u)}</b>${tituloDe(u)}</span>`;
       const precio = o.logro ? `Exclusivo: se gana con el logro «${esc(o.logroNombre)}»`
+        : o.exclusivo ? `Exclusivo: ${esc(o.exclusivo)}`
         : o.rango ? `Exclusivo: se gana y se pone solo al llegar al rango «${esc(o.rango)}» (nivel ${o.desde} de duelista)`
         : o.premio ? `Premio del leaderboard: para ${o.premio === 'campeon' ? 'el 1.º' : 'el 2.º y el 3.º'} de cada mes (con el nombre de ese mes)` : `${o.precio} ${estrella}`;
-      return `<div class="objeto${o.logro || o.premio || o.rango ? ' exclusivo' : ''}"><div class="vista">${vista}</div>
+      return `<div class="objeto${o.logro || o.premio || o.rango || o.exclusivo ? ' exclusivo' : ''}"><div class="vista">${vista}</div>
         <div><b>${esc(o.nombre)}</b><p>${precio}</p><code>!usar ${esc(o.codigo)}</code></div></div>`;
     }).join('')}</div></section>`).join('');
 }
