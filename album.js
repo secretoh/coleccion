@@ -24,6 +24,7 @@ const fecha = iso => new Date(iso).toLocaleDateString('es', { day: 'numeric', mo
 // lucimiento de la tienda (lucimiento.js): nombre con su color, título en su cinta y foto con su marco
 const nombreConColor = u => Lucimiento.nombre(u.nombre, u.luce);
 const tituloDe = u => u.luce?.titulo ? `<span class="titulo-u">${Lucimiento.titulo(u.luce)}</span>` : '';
+const plataforma = () => D?.plataforma || 'Twitch';
 const nLogros = u => D.logros.filter(l => u.logros?.[l.id]).length;
 
 /** Foto con el marco que tenga puesto (tienda de lucimiento). */
@@ -31,7 +32,7 @@ function avatar(u, clase = '') {
   const m = Lucimiento.marco(u.luce, true), html = foto(u, clase);
   return m ? `<span class="marco ${clase} ${m.clase}" style="${m.estilo}">${m.extra}${html}</span>` : html;
 }
-/** Foto de Twitch (la sirve Twitch, en 70×70) o, si no hay, la inicial del nombre. */
+/** Foto de perfil (la sirve Twitch, en 70×70, o Kick) o, si no hay, la inicial del nombre. */
 function foto(u, clase = '') {
   const inicial = esc((u.nombre || '?').charAt(0).toUpperCase());
   const tono = [...(u.login || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
@@ -54,8 +55,13 @@ async function iniciar() {
   D.logros ||= []; D.leaderboard ||= { ganadores: [], puntosCarta: {} };
   if (D.baseFechas) BASE = Date.parse(D.baseFechas);
   for (const u of D.usuarios) { u.logros ||= {}; u.puntos ||= { cartas: 0, logros: 0, total: 0, mes: 0, mesUltimo: '' }; }
-  document.title = `Colección de cartas · ${D.juego}`;
-  $('titulo').textContent = `Colección de cartas · ${D.juego}`;
+  const nombre = `Colección de cartas · ${D.juego}${D.plataforma ? ' · ' + D.plataforma : ''}`;
+  document.title = nombre; $('titulo').textContent = nombre;
+  if (D.plataforma) {     // la página del juego de Kick
+    document.querySelectorAll('[data-plataforma]').forEach(e => { e.textContent = D.plataforma; });
+    document.querySelectorAll('[data-moneda]').forEach(e => { e.textContent = D.moneda; });
+    $('quien').placeholder = `Escribe tu nombre de ${D.plataforma}`;
+  }
   $('actualizado').textContent = 'Actualizado: ' + new Date(D.generado).toLocaleString('es');
   $('nombres').innerHTML = D.usuarios.map(u => `<option value="${esc(u.nombre)}">`).join('');
   pintarPremio(); pintarGanadores(); pintarTodosLosLogros(); pintarTienda();
@@ -191,7 +197,7 @@ function pintarTodosLosLogros() { $('logros-todos').innerHTML = tarjetasLogros(n
 const TIPO_TIENDA = { titulo: 'título', color: 'color de nombre', marco: 'marco' };
 function pintarTienda() {
   const lista = D.tienda || [], muestra = { nombre: 'TuNombre', login: 'tunombre' };
-  const grupos = [['titulo', 'Títulos', 'Se ven debajo de tu nombre.'], ['color', 'Colores de nombre', 'Tu nombre en ese color; los más caros, en degradado o con movimiento.'], ['marco', 'Marcos', 'Un marco para tu foto de Twitch, cada uno con su adorno.']];
+  const grupos = [['titulo', 'Títulos', 'Se ven debajo de tu nombre.'], ['color', 'Colores de nombre', 'Tu nombre en ese color; los más caros, en degradado o con movimiento.'], ['marco', 'Marcos', `Un marco para tu foto de ${plataforma()}, cada uno con su adorno.`]];
   $('tienda-lista').innerHTML = grupos.filter(([tipo]) => lista.some(o => o.tipo === tipo)).map(([tipo, titulo, nota]) =>
     `<section class="grupo-logros"><h3>${titulo}</h3><p class="nota">${nota}</p><div class="logros tienda">${lista.filter(o => o.tipo === tipo).map(o => {
       const u = { ...muestra, luce: o.luce || { [tipo]: o.valor } };
@@ -255,11 +261,13 @@ function mostrarUsuario(q, ver) {
 }
 
 // ---- «Nuevas»: lo que consiguió desde la última vez que se abrió esa pestaña en este navegador
+// las páginas de Twitch y Kick comparten dirección (github.io) y por eso también lo guardado en el navegador: cada una con su clave
+const claveVisto = () => (D.plataforma ? D.plataforma.toLowerCase() + ':' : '') + 'nuevas-visto:' + actual.login;
 const guardado = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const fechaDe = id => actual.fechas?.[id];                       // segundos desde D.baseFechas
 const segundosAhora = () => (Date.now() - BASE) / 1000;
 function umbralNuevas() {                                       // la primera vez: lo de los últimos 7 días
-  const v = guardado.get('nuevas-visto:' + actual.login);
+  const v = guardado.get(claveVisto());
   return v != null && Number.isFinite(Number(v)) ? Number(v) : segundosAhora() - 7 * 24 * 3600;
 }
 function esNueva(id) {
@@ -269,7 +277,7 @@ function esNueva(id) {
 function marcarNuevasVistas() {                                 // al abrir la pestaña: se ven marcadas mientras estés en ella
   umbralVista = umbralNuevas();
   const ultima = Math.max(umbralVista, ...Object.values(actual.fechas || {}));
-  guardado.set('nuevas-visto:' + actual.login, String(ultima));
+  guardado.set(claveVisto(), String(ultima));
 }
 
 // ---- lupa (nombre de las que tienes, o número de cualquiera) y orden
@@ -422,7 +430,7 @@ async function copiarComando() {
     const s = getSelection(); s.removeAllRanges(); s.addRange(r);
     try { ok = document.execCommand('copy'); } catch {}
   }
-  $('deck-aviso').textContent = ok ? '¡Copiado! Pégalo en el chat de Twitch para guardar tu deck.' : 'Selecciona el comando y cópialo (Ctrl+C).';
+  $('deck-aviso').textContent = ok ? `¡Copiado! Pégalo en el chat de ${plataforma()} para guardar tu deck.` : 'Selecciona el comando y cópialo (Ctrl+C).';
 }
 
 // número que ve el viewer: el lugar de la carta en el orden (lo eliges en «Mis cartas»)
