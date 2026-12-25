@@ -12,7 +12,7 @@ const ICONO = { bronce: '🥉', plata: '🥈', oro: '🥇', platino: '🏆' };
 const NOMBRE_NIVEL = { bronce: 'Bronce', plata: 'Plata', oro: 'Oro', platino: 'Platino' };
 const $ = id => document.getElementById(id);
 let D = null, actual = null, filtro = 'todas', tabla = 'mes';
-let orden = 'numero', busqueda = '', modoDeck = false, elegidas = [], umbralVista = null, BASE = Date.UTC(2026, 0, 1);
+let orden = 'numero', busqueda = '', modoDeck = false, elegidas = [], apoyos = [], umbralVista = null, BASE = Date.UTC(2026, 0, 1);
 
 // imagen de una carta: las cartas con copias livianas usan .webp (y una miniatura en la lista); las demás, .png
 const img = (c, v, mini) => `cartas/${encodeURIComponent(c.id)}_${v}${c.web ? (mini ? '_mini' : '') + '.webp' : '.png'}`;
@@ -222,7 +222,7 @@ function mostrarUsuario(q, ver) {
   const antes = actual?.login;
   actual = buscarUsuario(q);
   if (!actual) { $('vista-error').hidden = false; return; }
-  if (actual.login !== antes) { elegidas = [...(actual.deck || [])]; umbralVista = null; if (filtro === 'nuevas') filtro = 'todas'; }
+  if (actual.login !== antes) { elegidas = [...(actual.deck || [])]; apoyos = [...(actual.apoyos || [])]; umbralVista = null; if (filtro === 'nuevas') filtro = 'todas'; }
   modoDeck = ver === 'deck'; if (modoDeck) ver = 'cartas';
   $('vista-usuario').hidden = false;
   $('quien').value = actual.nombre;
@@ -308,13 +308,39 @@ function ordenar(lista) {
 }
 
 const esMonstruo = c => !c.tipo || c.tipo === 'Monstruo';
+/** Trampas, equipos, magias y rituales que sirven en los duelos (c.apoyo): van aparte de los monstruos, cada clase en sus lugares, y no gastan estrellas. */
+const CLASES = { trampa: { icono: '🪤', uno: 'trampa', varios: 'trampas', una: 'una' }, equipo: { icono: '🗡️', uno: 'equipo', varios: 'equipos', una: 'uno' }, magia: { icono: '🔮', uno: 'magia', varios: 'magias', una: 'una' }, ritual: { icono: '🕯️', uno: 'ritual', varios: 'rituales', una: 'uno' } };
+const esApoyo = c => !!CLASES[c?.apoyo], cuantas = (n, k) => `${n} ${n === 1 ? CLASES[k].uno : CLASES[k].varios}`, listaY = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) : l[0] || '';
+const deClase = (ids, k) => ids.filter(id => cartaPorId(id)?.apoyo === k);
+/** ¿Ese monstruo acepta ese equipo? */
+const acepta = (equipo, monstruo) => (equipo.equipaA ||= new Set((equipo.equipa || '').split(' '))).has(monstruo.id);
+/** Lo que ese campo le suma (o le quita) a ese monstruo, por su tipo. */
+const campoDa = (campo, m) => campo.tipos?.[m.clase] || 0;
+/** ¿El campo sube a más de esas cartas de las que baja? (las demás magias le sirven a cualquiera; la misma cuenta que leSirveMagia en servidor/magias.js) */
+const leSirve = (c, cartas) => !c.tipos || cartas.reduce((a, m) => a + Math.sign(campoDa(c, m)), 0) > 0;
+/** De los tres monstruos que sacrifica ese ritual, los que te faltan (con nombre); Ultimate Dragon pide tres copias del mismo. */
+const faltanPara = c => { const van = {}; return c.pide.filter(id => (van[id] = (van[id] || 0) + 1) > Object.values(actual.cartas[id] || {}).reduce((a, b) => a + b, 0)); };
+const conNombre = ids => listaY([...new Set(ids)].map(id => { const n = ids.filter(x => x === id).length, m = cartaPorId(id)?.nombre || id; return n > 1 ? `${n} ${m}` : m; }));
+const ritualListo = c => c.pide.length - faltanPara(c).length >= (D.duelos?.sacrificios || 3);
+const tusMonstruos = f => D.cartas.filter(m => actual.cartas[m.id] && esMonstruo(m) && f(m)).map(m => m.nombre);
+const algunos = l => listaY(l.length > 8 ? [...l.slice(0, 7), `${l.length - 7} más`] : l);
+/** Lo que hace la carta de apoyo con su mejor rareza; de un equipo o un campo, también a cuáles de tus monstruos les sirve, y de un ritual, qué te falta. */
+const efectoEnTuDeck = (c, vs) => {
+  if (c.tipos) { const sube = tusMonstruos(m => campoDa(c, m) > 0), baja = tusMonstruos(m => campoDa(c, m) < 0);
+    return `${efectoDe(c, vs)} ${sube.length ? `De los tuyos sube a ${algunos(sube)}` : 'No sube a ninguno de tus monstruos'}${baja.length ? ` y baja a ${algunos(baja)}` : ''}.`; }
+  if (c.pide) { const faltan = faltanPara(c); return `${efectoDe(c, vs)} ${ritualListo(c) ? 'Lo puedes hacer: sus sacrificios van solos al duelo.' : `Te falta ${conNombre(faltan)}.`}`; }
+  if (c.apoyo !== 'equipo') return efectoDe(c, vs);
+  const tuyos = tusMonstruos(m => acepta(c, m));
+  return `${efectoDe(c, vs)} ${tuyos.length ? `De los tuyos: ${algunos(tuyos)}.` : 'Ninguno de tus monstruos lo acepta todavía.'}`; };
+const efectoDe = (c, vs) => c.efectos?.[mejor(vs)] || c.efectos?.color || '';
 const cartaPorId = id => D.cartas.find(x => x.id === id);
 const estrellasDe = ids => ids.reduce((a, id) => a + (Number(cartaPorId(id)?.nivel) || 0), 0);
 /** Cuántas cartas se eligen (n), su límite de estrellas, de cuántas es la deck del duelo y cuántos monstruos tiene. */
 function limitesDeck() {
   const du = actual.duelista, total = D.duelos?.cartasDeck || 10;
   return { lim: du?.limite ?? 999, n: D.duelos?.cartasElegidas || 5, total, min: Math.min(D.duelos?.minimoMonstruos ?? 5, total),
-    mons: D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)).length };
+    mons: D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)).length,
+    lugares: D.duelos?.lugares || {}, misApoyos: D.cartas.filter(c => actual.cartas[c.id] && esApoyo(c)) };
 }
 /** Aviso de cuántos monstruos tiene: mínimo para duelear y recomendado (sin lugares vacíos). '' si está todo bien. */
 function avisoMonstruos() {
@@ -344,11 +370,11 @@ function deckAutomatica(monstruos, limite, n) {
 }
 
 function pintarCartas() {
-  const enDeck = new Set(actual.deck || []);
-  const { lim, n, total, mons } = limitesDeck(), usadas = estrellasDe(elegidas);
+  const enDeck = new Set([...(actual.deck || []), ...(actual.apoyos || [])]), nMons = (actual.deck || []).length;
+  const { lim, n, total, mons, lugares, misApoyos } = limitesDeck(), usadas = estrellasDe(elegidas), equipos = deClase(apoyos, 'equipo').map(cartaPorId), campos = deClase(apoyos, 'magia').map(cartaPorId).filter(c => c.tipos), sacrificios = new Set(deClase(apoyos, 'ritual').flatMap(id => cartaPorId(id).pide));
   let lista = D.cartas.filter(c => {
     const vs = actual.cartas[c.id];
-    if (modoDeck) return !!vs && esMonstruo(c);                  // armando deck: solo tus monstruos
+    if (modoDeck) return !!vs && (esMonstruo(c) || esApoyo(c));   // armando deck: tus monstruos y tus cartas de apoyo
     if (filtro === 'tengo') return !!vs;
     if (filtro === 'faltan') return !vs;
     if (filtro === 'brillantes') return vs && ESPECIALES.some(v => vs[v]);
@@ -357,25 +383,27 @@ function pintarCartas() {
     return true;
   }).filter(c => coincide(c, busqueda));
   lista = ordenar(lista);
+  const van = c => [...Object.keys(CLASES), undefined].indexOf(c.apoyo);
+  if (modoDeck) lista.sort((a, b) => van(a) - van(b));              // las cartas de apoyo primero (son pocas y quedarían al final)
   const nuevas = D.cartas.filter(c => esNueva(c.id)).length;
   $('cuenta-nuevas').hidden = !nuevas; $('cuenta-nuevas').textContent = nuevas;
   document.querySelector('.botones').hidden = modoDeck; $('armar-deck').hidden = modoDeck; $('barra-deck').hidden = !modoDeck;
   $('parte-cartas').classList.toggle('modo-deck', modoDeck);
-  const azar = Math.max(0, Math.min(total, mons) - enDeck.size);
+  const azar = Math.max(0, Math.min(total, mons) - nMons);
   const nivel = actual.duelista ? ` (tu límite en el Nv ${actual.duelista.nivel})` : '';
-  const nota = modoDeck ? [`Elige hasta ${n} monstruos que sumen como mucho ${lim}⭐${nivel}. En cada duelo se suman ${total - n} cartas al azar de tu colección. Las que ya no entran se ven apagadas.`, avisoMonstruos()]
-    : filtro === 'deck' ? [!enDeck.size ? `Todavía no elegiste tus ${n} cartas: en los duelos salen ${total} cartas al azar de tu colección. Toca «⚔ Armar deck» o escribe !deck en el chat.`
-        : `Tus ${enDeck.size} cartas elegidas (${estrellasDe([...enDeck])}/${lim}⭐).${azar ? ` En cada duelo ${azar === 1 ? "se suma 1 carta" : `se suman ${azar} cartas`} al azar de tu colección.` : ''} Si las cambiaste hace poco, pueden tardar unos minutos en verse aquí.`, avisoMonstruos()]
+  const nota = modoDeck ? [`Elige hasta ${n} monstruos que sumen como mucho ${lim}⭐${nivel}. En cada duelo se suman ${total - n} cartas al azar de tu colección. Las que ya no entran se ven apagadas.${misApoyos.length ? ` Aparte llevas hasta ${listaY(Object.keys(CLASES).filter(k => lugares[k] && misApoyos.some(c => c.apoyo === k)).map(k => cuantas(lugares[k], k)))}, sin gastar estrellas: están al principio.${misApoyos.some(c => c.apoyo === 'equipo') ? ' Los monstruos con 🗡️ aceptan el equipo que elegiste.' : ''}${misApoyos.some(c => c.tipos) ? ' Los que tienen 🔮 suben con el campo que elegiste.' : ''}${misApoyos.some(c => c.pide) ? ' Los que tienen 🕯️ son los sacrificios de tu ritual: van solos, no hace falta elegirlos.' : ''}` : ''}`, avisoMonstruos()]
+    : filtro === 'deck' ? [!nMons ? `Todavía no elegiste tus ${n} cartas: en los duelos salen ${total} cartas al azar de tu colección. Toca «⚔ Armar deck» o escribe !deck en el chat.`
+        : `Tus ${nMons} cartas elegidas (${estrellasDe(actual.deck || [])}/${lim}⭐)${enDeck.size > nMons ? `, más ${listaY(Object.keys(CLASES).map(k => [deClase(actual.apoyos || [], k).length, k]).filter(([q]) => q).map(([q, k]) => cuantas(q, k)))}` : ''}.${azar ? ` En cada duelo ${azar === 1 ? "se suma 1 carta" : `se suman ${azar} cartas`} al azar de tu colección.` : ''} Si las cambiaste hace poco, pueden tardar unos minutos en verse aquí.`, avisoMonstruos()]
     : filtro === 'nuevas' ? ['Las cartas (o rarezas) que conseguiste desde la última vez que abriste esta pestaña en este navegador.'] : [];
   $('nota-lista').hidden = !nota.length; $('nota-lista').textContent = nota.filter(Boolean).join(' ');
   $('cartas').innerHTML = lista.map(c => {
     const vs = actual.cartas[c.id], m = mejor(vs);
     const cant = vs ? Object.values(vs).reduce((a, b) => a + b, 0) : 0;
-    const pos = modoDeck ? elegidas.indexOf(c.id) : -1;
-    const noEntra = modoDeck && pos < 0 && (elegidas.length >= n || usadas + (Number(c.nivel) || 0) > lim);
-    const marcas = modoDeck ? (pos >= 0 ? `<span class="pos-deck">${pos + 1}</span>` : '') + `<span class="estrellas-carta">${Number(c.nivel) || 0}⭐</span>`
+    const k = CLASES[c.apoyo], suyas = k ? deClase(apoyos, c.apoyo) : elegidas, pos = modoDeck ? suyas.indexOf(c.id) : -1, conEquipo = modoDeck && !k && equipos.some(e => acepta(e, c)), conCampo = modoDeck && !k && campos.some(e => campoDa(e, c) > 0), conRitual = modoDeck && !k && sacrificios.has(c.id);
+    const noEntra = modoDeck && pos < 0 && (k ? suyas.length >= (lugares[c.apoyo] || 0) : elegidas.length >= n || usadas + (Number(c.nivel) || 0) > lim);
+    const marcas = modoDeck ? (pos >= 0 ? `<span class="pos-deck">${pos + 1}</span>` : '') + `<span class="estrellas-carta"${conEquipo || conCampo || conRitual ? ` title="${[conRitual && 'Sacrificio de tu ritual', conEquipo && 'Acepta tu equipo', conCampo && 'Sube con tu campo'].filter(Boolean).join(' · ')}"` : ''}>${k ? k.icono : `${conRitual ? CLASES.ritual.icono + ' ' : ''}${conCampo ? CLASES.magia.icono + ' ' : ''}${conEquipo ? CLASES.equipo.icono + ' ' : ''}${Number(c.nivel) || 0}⭐`}</span>`
       : (cant > 1 ? `<span class="cant">×${cant}</span>` : '') + (enDeck.has(c.id) ? '<span class="en-deck" title="Elegida para tus duelos">⚔ deck</span>' : '');
-    return `<button class="carta${vs ? '' : ' falta'}${pos >= 0 ? ' elegida' : ''}${noEntra ? ' no-entra' : ''}" data-id="${esc(c.id)}"${modoDeck ? ` aria-pressed="${pos >= 0}"` : ''} aria-label="${esc(vs ? c.nombre + (modoDeck ? ` (${Number(c.nivel) || 0} estrellas${noEntra ? ', no entra' : ''})` : '') : 'Carta ' + num(c) + ' (no la tienes)')}">
+    return `<button class="carta${vs ? '' : ' falta'}${pos >= 0 ? ' elegida' : ''}${noEntra ? ' no-entra' : ''}" data-id="${esc(c.id)}"${modoDeck ? ` aria-pressed="${pos >= 0}"${k ? ` title="${esc(efectoDe(c, vs))}"` : ''}` : ''} aria-label="${esc(vs ? c.nombre + (modoDeck ? ` (${k ? `${k.uno}: ${efectoDe(c, vs).replace(/\.$/, '')}` : `${Number(c.nivel) || 0} estrellas${conEquipo ? ', acepta tu equipo' : ''}${conCampo ? ', sube con tu campo' : ''}${conRitual ? ', sacrificio de tu ritual' : ''}`}${noEntra ? ', no entra' : ''})` : '') : 'Carta ' + num(c) + ' (no la tienes)')}">
       ${vs ? `<img loading="lazy" src="${img(c, m, true)}" alt="" onerror="this.onerror=null;this.src='${img(c, 'color', true)}'">`
         : '<span class="incognita" aria-hidden="true">?</span>'}
       <span class="num">#${num(c)}</span>${marcas}
@@ -389,10 +417,10 @@ function pintarCartas() {
 
 // ---- armar deck con clics: el comando que se copia usa los números de las cartas
 function pintarBarraDeck() {
-  const { lim, n, mons } = limitesDeck(), usadas = estrellasDe(elegidas);
+  const { lim, n, mons, lugares, misApoyos } = limitesDeck(), usadas = estrellasDe(elegidas);
   $('deck-bonos').textContent = textoBonos() ? ` La rareza suma ATK: ${textoBonos()}.` : '';
-  $('deck-cuenta').textContent = `(${elegidas.length}/${n} · ${usadas}/${lim}⭐)`;
-  $('deck-elegidas').innerHTML = elegidas.map(id => { const c = cartaPorId(id); return c ? `<button data-quitar="${esc(id)}" title="Quitar">${esc(c.nombre)} ${Number(c.nivel) || 0}⭐ ✕</button>` : ''; }).join('')
+  $('deck-cuenta').textContent = `(${elegidas.length}/${n} · ${usadas}/${lim}⭐${Object.entries(CLASES).filter(([k]) => lugares[k] && misApoyos.some(c => c.apoyo === k)).map(([k, x]) => ` · ${x.icono} ${deClase(apoyos, k).length}/${lugares[k]}`).join('')})`;
+  $('deck-elegidas').innerHTML = [...elegidas, ...apoyos].map(id => { const c = cartaPorId(id); return c ? `<button data-quitar="${esc(id)}" title="Quitar">${esc(c.nombre)} ${esApoyo(c) ? CLASES[c.apoyo].icono : `${Number(c.nivel) || 0}⭐`} ✕</button>` : ''; }).join('')
     || '<span class="nota">Todavía no elegiste ninguna carta.</span>';
   const cmd = comandoDeck();
   $('deck-comando').textContent = cmd || '!deck …';
@@ -405,10 +433,28 @@ function deckAuto() {
   return deckAutomatica(D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)), lim, n);
 }
 function comandoDeck() {
-  const nums = elegidas.map(id => D.cartas.find(x => x.id === id)?.numero).filter(Boolean);
+  const nums = [...elegidas, ...apoyos].map(id => D.cartas.find(x => x.id === id)?.numero).filter(Boolean);
   return nums.length ? '!deck ' + nums.join(' ') : '';
 }
+/** Las trampas, la magia y el ritual (de los que puede hacer) más fuertes que tiene (el juego manda la fuerza de cada una en D.duelos.fuerzaApoyos; un campo, solo si le sirve a esa deck) y el equipo que más le sirve
+ *  a esa deck: cuánto suma por la probabilidad de que salga un monstruo que lo acepte (la misma cuenta que valorEquipo en servidor/equipos.js). */
+function apoyosAuto() {
+  const { lugares, misApoyos, total } = limitesDeck(), f = D.duelos?.fuerzaApoyos || {}, tuyas = k => misApoyos.filter(c => c.apoyo === k), mejores = (l, v, n) => l.sort((a, b) => v(b) - v(a)).slice(0, n || 0).map(c => c.id);
+  const otros = D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c) && !elegidas.includes(c.id)), salen = Math.min(1, Math.max(0, total - elegidas.length) / Math.max(1, otros.length));
+  const v = new Map(tuyas('equipo').map(e => [e, e.suma * (1 - 0.35 ** (elegidas.filter(id => acepta(e, cartaPorId(id))).length + salen * otros.filter(c => acepta(e, c)).length))]));
+  return [...mejores(tuyas('trampa'), c => (f[c.id] || 0) + bonoRareza(c.id) / 1000, lugares.trampa), ...mejores(tuyas('equipo').filter(e => v.get(e) > 0), e => v.get(e), lugares.equipo),
+    ...mejores(tuyas('magia').filter(c => leSirve(c, elegidas.map(cartaPorId))), c => f[c.id] || 0, lugares.magia),
+    ...mejores(tuyas('ritual').filter(ritualListo), c => f[c.id] || 0, lugares.ritual)];
+}
+function elegirApoyo(c) {
+  const k = c.apoyo, max = limitesDeck().lugares[k] || 0, i = apoyos.indexOf(c.id);
+  if (i >= 0) { apoyos.splice(i, 1); $('deck-aviso').textContent = ''; }
+  else if (deClase(apoyos, k).length >= max) { $('deck-aviso').textContent = `Ya elegiste ${cuantas(max, k)}: ${max === 1 ? (CLASES[k].una === 'uno' ? 'quítalo' : 'quítala') : `quita ${CLASES[k].una}`} primero.`; return; }
+  else { apoyos.push(c.id); $('deck-aviso').textContent = `${CLASES[k].icono} ${c.nombre}: ${efectoEnTuDeck(c, actual.cartas[c.id])}`; }
+  pintarCartas();
+}
 function elegir(id) {
+  if (esApoyo(cartaPorId(id))) return elegirApoyo(cartaPorId(id));
   const i = elegidas.indexOf(id);
   const { lim, n } = limitesDeck(), c = cartaPorId(id), k = Number(c?.nivel) || 0, usadas = estrellasDe(elegidas);
   if (i >= 0) elegidas.splice(i, 1);
@@ -436,6 +482,16 @@ async function copiarComando() {
 // número que ve el viewer: el lugar de la carta en el orden (lo eliges en «Mis cartas»)
 const num = c => String(c.numero ?? c.id).padStart(3, '0');
 
+/** De los equipos que tienes, cuáles acepta ese monstruo. */
+function equiposDe(m) {
+  const l = limitesDeck().misApoyos.filter(e => e.apoyo === 'equipo' && acepta(e, m)).map(e => e.nombre);
+  return l.length ? `Acepta ${l.length === 1 ? 'tu equipo' : 'tus equipos'} ${listaY(l)}.` : '';
+}
+/** De los rituales que tienes, cuáles piden sacrificar a ese monstruo. */
+function ritualesDe(m) {
+  const l = limitesDeck().misApoyos.filter(r => r.pide?.includes(m.id)).map(r => r.nombre);
+  return l.length ? `Es un sacrificio de tu ritual ${listaY(l)}.` : '';
+}
 function abrirCarta(id) {
   const c = D.cartas.find(x => x.id === id), vs = actual?.cartas[id];
   if (!c || !vs) return;            // las que no tiene no se pueden abrir
@@ -451,7 +507,7 @@ function abrirCarta(id) {
   $('m-tipo').innerHTML = (!c.tipo || c.tipo === 'Monstruo'
     ? [[c.clase && esc(c.clase), atributo].filter(Boolean).join(' / '), c.nivel != null && `Nivel ${esc(c.nivel)}`, c.atk != null && `ATK ${esc(c.atk)}${bonoRareza(id) ? ` (+${bonoRareza(id)} en duelos por ${NOMBRE[mejor(vs)]})` : ''}`, c.def != null && `DEF ${esc(c.def)}`]
     : [`Carta de ${esc(c.tipo)}`]).filter(Boolean).join(' · ');
-  $('m-desc').textContent = c.descripcion || '';
+  $('m-desc').textContent = [c.descripcion, esApoyo(c) && `En los duelos: ${efectoEnTuDeck(c, vs)}`, esMonstruo(c) && equiposDe(c), esMonstruo(c) && ritualesDe(c), c.sinUso && `En los duelos no se puede llevar: ${c.sinUso}.`].filter(Boolean).join(' ');
   $('m-versiones').innerHTML = VERSIONES.map(x => `<button data-v="${x}" ${vs[x] ? '' : 'disabled'}>${NOMBRE[x]}${vs[x] ? ' ×' + vs[x] : ''}</button>`).join('');
   $('m-versiones').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { v = b.dataset.v; pinta(); } };
   pinta();
@@ -480,8 +536,8 @@ $('buscar-carta').addEventListener('input', e => { busqueda = normal(e.target.va
 $('orden').addEventListener('change', e => { orden = e.target.value; pintarCartas(); });
 $('armar-deck').addEventListener('click', () => ir({ u: actual.login, ver: 'deck' }));
 $('deck-salir').addEventListener('click', () => ir({ u: actual.login }));
-$('deck-vaciar').addEventListener('click', () => { elegidas = []; $('deck-aviso').textContent = ''; pintarCartas(); });
-$('deck-auto').addEventListener('click', () => { elegidas = deckAuto(); $('deck-aviso').textContent = elegidas.length ? '' : 'No encontré una deck que entre en tu límite.'; pintarCartas(); });
+$('deck-vaciar').addEventListener('click', () => { elegidas = []; apoyos = []; $('deck-aviso').textContent = ''; pintarCartas(); });
+$('deck-auto').addEventListener('click', () => { elegidas = deckAuto(); apoyos = apoyosAuto(); $('deck-aviso').textContent = elegidas.length ? '' : 'No encontré una deck que entre en tu límite.'; pintarCartas(); });
 $('deck-copiar').addEventListener('click', copiarComando);
 $('deck-elegidas').addEventListener('click', e => { const b = e.target.closest('[data-quitar]'); if (b) elegir(b.dataset.quitar); });
 $('cartas').addEventListener('click', e => { const b = e.target.closest('.carta'); if (!b) return; if (modoDeck) elegir(b.dataset.id); else abrirCarta(b.dataset.id); });
