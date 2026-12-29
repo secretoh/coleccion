@@ -440,7 +440,7 @@ function comandoDeck() {
   const nums = [...elegidas, ...apoyos].map(id => D.cartas.find(x => x.id === id)?.numero).filter(Boolean);
   return nums.length ? '!deck ' + nums.join(' ') : '';
 }
-/** Las trampas, la magia y el ritual (de los que puede hacer) más fuertes que tiene (el juego manda la fuerza de cada una en D.duelos.fuerzaApoyos, la de Raigeki, Crush Card, Harpie's Feather Duster y Swords of Revealing Light según su rareza; un campo, solo si le sirve a esa deck) y el equipo que más le sirve
+/** Las trampas, la magia y el ritual (de los que puede hacer) más fuertes que tiene (el juego manda la fuerza de cada una en D.duelos.fuerzaApoyos, la de las magias que cambian con la rareza, una por versión; un campo, solo si le sirve a esa deck) y el equipo que más le sirve
  *  a esa deck: cuánto suma por la probabilidad de que salga un monstruo que lo acepte (la misma cuenta que valorEquipo en servidor/equipos.js). */
 function apoyosAuto() {
   const { lugares, misApoyos, total } = limitesDeck(), fuerzas = D.duelos?.fuerzaApoyos || {}, f = id => (typeof fuerzas[id] === 'object' ? fuerzas[id][mejor(actual.cartas[id])] : fuerzas[id]) || 0, tuyas = k => misApoyos.filter(c => c.apoyo === k), mejores = (l, v, n) => l.sort((a, b) => v(b) - v(a)).slice(0, n || 0).map(c => c.id);
