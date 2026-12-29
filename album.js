@@ -115,7 +115,7 @@ const TABLAS = {
     texto: u => `Nv ${u.duelista.nivel}`,
     orden: (a, b) => b.duelista.nivel - a.duelista.nivel || b.duelista.xp - a.duelista.xp || b.duelista.v - a.duelista.v,
     sub: u => { const d = u.duelista; return `${esc(d.rango)} · ${d.v} V · ${d.d} D${d.racha > 1 ? ` · mejor racha ${d.racha}` : ''}`; },
-    nota: () => `Nivel de duelista: sube con la XP de los duelos (${D.duelos?.recompensa ? `se piden en el stream con la recompensa de puntos «${D.duelos.recompensa}»` : 'en el chat: !duelo @alguien'}). Ganar da más XP, y más todavía contra alguien de nivel más alto.`,
+    nota: () => `Nivel de duelista: sube con la XP de los duelos (${D.duelos?.recompensa ? `se piden en el stream con la recompensa de puntos «${D.duelos.recompensa}»${D.duelos.bits ? ` o con ${D.duelos.bits} ${D.moneda || 'bits'} y !duelo @nombre` : ''}` : 'en el chat: !duelo @alguien'}). Ganar da más XP, y más todavía contra alguien de nivel más alto.`,
   },
 };
 function cuentaRarezas(u) {
@@ -345,11 +345,12 @@ function limitesDeck() {
     mons: D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c)).length,
     lugares: D.duelos?.lugares || {}, misApoyos: D.cartas.filter(c => actual.cartas[c.id] && esApoyo(c)) };
 }
-/** Aviso de cuántos monstruos tiene: mínimo para duelear y recomendado (sin lugares vacíos). '' si está todo bien. */
+/** Aviso de cuántos monstruos tiene: los que le presta el juego en cada duelo, el mínimo y los lugares vacíos. '' si está todo bien. */
 function avisoMonstruos() {
-  const { total, min, mons } = limitesDeck();
-  if (mons < min) return `Para duelear necesitas al menos ${min} monstruos y tienes ${mons} (se recomiendan ${total}). Consigue más abriendo sobres.`;
-  if (mons < total) return `Tienes ${mons} monstruos: ya puedes duelear, pero te ${total - mons === 1 ? 'quedará 1 lugar vacío' : `quedarán ${total - mons} lugares vacíos`} en la deck (pierden siempre). Se recomiendan ${total}.`;
+  const { total, min, mons } = limitesDeck(), presta = Math.max(0, (D.duelos?.prestaHasta || 0) - mons);
+  if (presta && mons + presta >= total) return `Tienes ${mons} ${mons === 1 ? 'monstruo' : 'monstruos'}: ya puedes duelear. En cada duelo el juego te presta ${presta === 1 ? 'el que falta' : `los ${presta} que faltan`} para llegar a ${total}, al azar entre los más comunes; con los tuyos te irá mejor.`;
+  if (mons + presta < min) return `Para duelear necesitas al menos ${min} monstruos y tienes ${mons} (se recomiendan ${total}). Consigue más abriendo sobres.`;
+  if (mons < total) return `Tienes ${mons} monstruos: ya puedes duelear${presta ? ` con ${presta} ${presta === 1 ? 'prestado' : 'prestados'}` : ''}, pero te ${total - mons - presta === 1 ? 'quedará 1 lugar vacío' : `quedarán ${total - mons - presta} lugares vacíos`} en la deck (pierden siempre). Se recomiendan ${total}.`;
   return '';
 }
 /** ATK que suma en los duelos la mejor rareza que tiene de una carta (0 si no suma). */
@@ -439,15 +440,15 @@ function comandoDeck() {
   const nums = [...elegidas, ...apoyos].map(id => D.cartas.find(x => x.id === id)?.numero).filter(Boolean);
   return nums.length ? '!deck ' + nums.join(' ') : '';
 }
-/** Las trampas, la magia y el ritual (de los que puede hacer) más fuertes que tiene (el juego manda la fuerza de cada una en D.duelos.fuerzaApoyos; un campo, solo si le sirve a esa deck) y el equipo que más le sirve
+/** Las trampas, la magia y el ritual (de los que puede hacer) más fuertes que tiene (el juego manda la fuerza de cada una en D.duelos.fuerzaApoyos, la de Raigeki, Crush Card, Harpie's Feather Duster y Swords of Revealing Light según su rareza; un campo, solo si le sirve a esa deck) y el equipo que más le sirve
  *  a esa deck: cuánto suma por la probabilidad de que salga un monstruo que lo acepte (la misma cuenta que valorEquipo en servidor/equipos.js). */
 function apoyosAuto() {
-  const { lugares, misApoyos, total } = limitesDeck(), f = D.duelos?.fuerzaApoyos || {}, tuyas = k => misApoyos.filter(c => c.apoyo === k), mejores = (l, v, n) => l.sort((a, b) => v(b) - v(a)).slice(0, n || 0).map(c => c.id);
+  const { lugares, misApoyos, total } = limitesDeck(), fuerzas = D.duelos?.fuerzaApoyos || {}, f = id => (typeof fuerzas[id] === 'object' ? fuerzas[id][mejor(actual.cartas[id])] : fuerzas[id]) || 0, tuyas = k => misApoyos.filter(c => c.apoyo === k), mejores = (l, v, n) => l.sort((a, b) => v(b) - v(a)).slice(0, n || 0).map(c => c.id);
   const otros = D.cartas.filter(c => actual.cartas[c.id] && esMonstruo(c) && !elegidas.includes(c.id)), salen = Math.min(1, Math.max(0, total - elegidas.length) / Math.max(1, otros.length));
   const v = new Map(tuyas('equipo').map(e => [e, e.suma * (1 - 0.35 ** (elegidas.filter(id => acepta(e, cartaPorId(id))).length + salen * otros.filter(c => acepta(e, c)).length))]));
-  return [...mejores(tuyas('trampa'), c => (f[c.id] || 0) + bonoRareza(c.id) / 1000, lugares.trampa), ...mejores(tuyas('equipo').filter(e => v.get(e) > 0), e => v.get(e), lugares.equipo),
-    ...mejores(tuyas('magia').filter(c => leSirve(c, elegidas.map(cartaPorId))), c => f[c.id] || 0, lugares.magia),
-    ...mejores(tuyas('ritual').filter(ritualListo), c => f[c.id] || 0, lugares.ritual)];
+  return [...mejores(tuyas('trampa'), c => f(c.id) + bonoRareza(c.id) / 1000, lugares.trampa), ...mejores(tuyas('equipo').filter(e => v.get(e) > 0), e => v.get(e), lugares.equipo),
+    ...mejores(tuyas('magia').filter(c => leSirve(c, elegidas.map(cartaPorId))), c => f(c.id), lugares.magia),
+    ...mejores(tuyas('ritual').filter(ritualListo), c => f(c.id), lugares.ritual)];
 }
 function elegirApoyo(c) {
   const k = c.apoyo, max = limitesDeck().lugares[k] || 0, i = apoyos.indexOf(c.id);
